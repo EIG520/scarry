@@ -7,34 +7,18 @@ const fn knight_moves_lookup() -> [u64; 64] {
 
     let mut i = 0;
     while i < 64 {
-        let mut bb: u64 = 0;
         let x = i % 8;
         let y = i / 8;
 
-        if x > 0 && y < 6 {
-            bb |= 1 << (i + 15)
-        }
-        if x > 1 && y < 7 {
-            bb |= 1 << (i + 6)
-        }
-        if x > 1 && y > 0 {
-            bb |= 1 << (i - 10)
-        }
-        if x > 0 && y > 1 {
-            bb |= 1 << (i - 17)
-        }
-        if x < 7 && y > 1 {
-            bb |= 1 << (i - 15)
-        }
-        if x < 6 && y > 0 {
-            bb |= 1 << (i - 6)
-        }
-        if x < 6 && y < 7 {
-            bb |= 1 << (i + 10)
-        }
-        if x < 7 && y < 6 {
-            bb |= 1 << (i + 17)
-        }
+        let bb = 0
+            | if x > 0 && y < 6 { 1 << (i + 15) } else { 0 }
+            | if x > 1 && y < 7 { 1 << (i + 6) } else { 0 }
+            | if x > 1 && y > 0 { 1 << (i - 10) } else { 0 }
+            | if x > 0 && y > 1 { 1 << (i - 17) } else { 0 }
+            | if x < 7 && y > 1 { 1 << (i - 15) } else { 0 }
+            | if x < 6 && y > 0 { 1 << (i - 6) } else { 0 }
+            | if x < 6 && y < 7 { 1 << (i + 10) } else { 0 }
+            | if x < 7 && y < 6 { 1 << (i + 17) } else { 0 };
 
         k[i] = bb;
         i += 1;

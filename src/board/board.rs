@@ -27,35 +27,19 @@ impl<const WHITE: bool> Position<WHITE> {
     }
 
     pub fn cur_pieces(&self) -> BitBoard {
-        if WHITE {
-            self.white_pieces
-        } else {
-            self.black_pieces
-        }
+        if WHITE { self.white_pieces } else { self.black_pieces }
     }
 
     pub fn cur_pieces_mut(&mut self) -> &mut u64 {
-        if WHITE {
-            &mut self.white_pieces.0
-        } else {
-            &mut self.black_pieces.0
-        }
+        if WHITE { &mut self.white_pieces.0 } else { &mut self.black_pieces.0 }
     }
 
     pub fn opp_pieces(&self) -> BitBoard {
-        if !WHITE {
-            self.white_pieces
-        } else {
-            self.black_pieces
-        }
+        if !WHITE { self.white_pieces } else { self.black_pieces }
     }
 
     pub fn opp_pieces_mut(&mut self) -> &mut u64 {
-        if !WHITE {
-            &mut self.white_pieces.0
-        } else {
-            &mut self.black_pieces.0
-        }
+        if !WHITE { &mut self.white_pieces.0 } else { &mut self.black_pieces.0 }
     }
 }
 
