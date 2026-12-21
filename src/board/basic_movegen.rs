@@ -1,4 +1,4 @@
-use crate::board::board::BitBoard;
+use crate::board::board::{BitBoard, PosColor};
 
 pub const KMOVES: [u64; 64] = knight_moves_lookup();
 pub const KINGMOVES: [u64; 64] = king_moves_lookup();
@@ -195,8 +195,8 @@ const fn rook_rays_full() -> [u64; 64] {
     k
 }
 
-pub fn pawn_attacks<const WHITE: bool>(sq: BitBoard) -> BitBoard {
-    if WHITE {
+pub fn pawn_attacks<Col: PosColor>(sq: BitBoard) -> BitBoard {
+    if Col::is_white() {
         (sq << 9) & BitBoard(0xFEFEFEFEFEFEFEFE) | (sq << 7) & BitBoard(0x7F7F7F7F7F7F7F7F)
     } else {
         (sq >> 7) & BitBoard(0xFEFEFEFEFEFEFEFE) | (sq >> 9) & BitBoard(0x7F7F7F7F7F7F7F7F)

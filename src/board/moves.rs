@@ -6,7 +6,7 @@ pub struct Move {
     data: u16,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum MoveFlag {
     Normal = 0,
     Capture = 1,
@@ -40,5 +40,9 @@ impl Move {
 
     pub fn new(from: u16, to: u16, flag: MoveFlag) -> Self {
         Self { data: from | (to << 6) | ((flag as u16) << 12) }
+    }
+
+    pub fn is_capture(&self) -> bool {
+        (self.data >> 12) as u8 & 1 == 1
     }
 }

@@ -9,7 +9,7 @@ use derive_more::{BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, Eq, Not, Shl
 use crate::board::{
     basic_movegen::{BRAYS, KINGMOVES, KMOVES, RRAYS, reverse_as_u8},
     board::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
-    moves::Move,
+    moves::{Move, MoveFlag},
 };
 
 #[derive(Clone, Copy, BitAnd, BitOr, BitXor, Not, BitOrAssign, BitAndAssign, Shl, Shr, PartialEq, Eq)]
@@ -35,7 +35,37 @@ pub enum PieceType {
     King,
 }
 
-pub struct Position<const WHITE: bool> {
+// TITLE CARD
+pub struct White {}
+pub struct Black {}
+
+pub trait PosColor {
+    type NextColor: PosColor;
+    fn is_white() -> bool;
+    fn new() -> Self;
+}
+
+impl PosColor for White {
+    type NextColor = Black;
+    fn is_white() -> bool {
+        true
+    }
+    fn new() -> Self {
+        Self {}
+    }
+}
+
+impl PosColor for Black {
+    type NextColor = White;
+    fn is_white() -> bool {
+        false
+    }
+    fn new() -> Self {
+        Self {}
+    }
+}
+
+pub struct Position<Col: PosColor> {
     white_pieces: BitBoard,
     black_pieces: BitBoard,
 
@@ -47,9 +77,12 @@ pub struct Position<const WHITE: bool> {
 
     hmc: usize,
     checkmask: BitBoard,
+
+    // represents the fact that I am useless
+    _zst493: Col,
 }
 
-impl<const WHITE: bool> Default for Position<WHITE> {
+impl<Col: PosColor> Default for Position<Col> {
     fn default() -> Self {
         let mut k = Self {
             white_pieces: BitBoard(0xFFFF),
@@ -68,15 +101,16 @@ impl<const WHITE: bool> Default for Position<WHITE> {
             castle_rights: [true, true, true, true],
             checkmask: BitBoard(0xFFFFFFFFFFFFFFFF),
             hmc: 0,
+            _zst493: Col::new(),
         };
         k.populate_sight();
         k
     }
 }
 
-impl<const WHITE: bool> Position<WHITE> {
-    pub fn make_move(&mut self, mv: Move) {
-        todo!();
+impl<Col: PosColor> Position<Col> {
+    pub fn with_move(&self, mv: Move) -> Position<Col::NextColor> {
+        todo!()
     }
 
     pub fn get_sight(&self, sq_idx: usize) -> BitBoard {
@@ -196,7 +230,7 @@ impl<const WHITE: bool> Position<WHITE> {
             self.checkmask &= knight_checker;
         }
 
-        let pawn_checker = if WHITE {
+        let pawn_checker = if Col::is_white() {
             (king << 9) & BitBoard(0xFEFEFEFEFEFEFEFE) | (king << 7) & BitBoard(0x7F7F7F7F7F7F7F7F)
         } else {
             (king >> 7) & BitBoard(0xFEFEFEFEFEFEFEFE) | (king >> 9) & BitBoard(0x7F7F7F7F7F7F7F7F)
@@ -263,11 +297,11 @@ impl<const WHITE: bool> Position<WHITE> {
     }
 
     pub fn cur_pieces(&self) -> BitBoard {
-        if WHITE { self.white_pieces } else { self.black_pieces }
+        if Col::is_white() { self.white_pieces } else { self.black_pieces }
     }
 
     pub fn opp_pieces(&self) -> BitBoard {
-        if !WHITE { self.white_pieces } else { self.black_pieces }
+        if !Col::is_white() { self.white_pieces } else { self.black_pieces }
     }
 
     pub fn pieces(&self) -> BitBoard {
@@ -282,11 +316,15 @@ impl<const WHITE: bool> Position<WHITE> {
         get_xray_extent_blockers::<REV>(ray, self.pieces())
     }
 
-    pub fn pawn_quiets(&self, sq: BitBoard) -> BitBoard {
-        if WHITE {
-            (sq << 8) | (sq << 16) & BitBoard(0xFF000000) & !(self.pieces() << 8)
+    pub fn pawn_push(&self, sq: BitBoard) -> BitBoard {
+        if Col::is_white() { sq << 8 } else { sq >> 8 }
+    }
+
+    pub fn pawn_double_push(&self, sq: BitBoard) -> BitBoard {
+        if Col::is_white() {
+            (sq << 16) & BitBoard(0xFF000000) & !(self.pieces() << 8)
         } else {
-            (sq >> 8) | (sq >> 16) & BitBoard(0xFF00000000) & !(self.pieces() >> 8)
+            (sq >> 16) & BitBoard(0xFF00000000) & !(self.pieces() >> 8)
         }
     }
 

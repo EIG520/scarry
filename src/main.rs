@@ -1,10 +1,10 @@
 use scarry::board::{
     basic_movegen::{BRAYS, KINGMOVES, KMOVES, RRAYS},
-    board::{BitBoard, Position},
+    board::{BitBoard, Position, White},
 };
 
 fn main() {
-    let mut p: Position<true> = Position::default();
+    let mut p: Position<White> = Position::default();
 
     let mut movelist = vec![];
     p.gen_moves(&mut movelist);

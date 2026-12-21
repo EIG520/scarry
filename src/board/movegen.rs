@@ -7,15 +7,13 @@ use crate::{
         board::{
             BitBoard,
             PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
-            Position, get_ray_extent_blockers,
+            PosColor, Position, White, get_ray_extent_blockers,
         },
         moves::{Move, MoveFlag},
     },
 };
 
-impl<const WHITE: bool> Position<WHITE> {
-    const BLACK: bool = !WHITE;
-
+impl<Col: PosColor> Position<Col> {
     pub fn gen_moves(&mut self, movelist: &mut Vec<Move>) {
         self.populate_sight();
         self.refresh_checkmask();
@@ -50,7 +48,7 @@ impl<const WHITE: bool> Position<WHITE> {
 
         bitloop!(pawns {
             let sq = pawns.blsi().trailing_zeros();
-            let bbmoves = pawn_attacks::<WHITE>(BitBoard(1 << sq)) & self.opp_pieces() & movemask;
+            let bbmoves = pawn_attacks::<Col>(BitBoard(1 << sq)) & self.opp_pieces() & movemask;
             let bbpromos = bbmoves & BitBoard(0xFF000000000000FF);
             let bbnonpromos = bbmoves & BitBoard(0x00FFFFFFFFFFFF00);
 
@@ -74,16 +72,14 @@ impl<const WHITE: bool> Position<WHITE> {
             return;
         }
 
-        let pieces = self.get_bitboard_cur(Pawn)
-            & piecemask
-            & if WHITE { pawn_attacks::<false>(self.ep_square()) } else { pawn_attacks::<true>(self.ep_square()) };
+        let pieces = self.get_bitboard_cur(Pawn) & piecemask & pawn_attacks::<Col>(self.ep_square());
 
         bitloop!(pieces {
             let bbsq = pieces.blsi();
             let sq = pieces.trailing_zeros();
 
             let tent_bb = self.pieces() ^ BitBoard(bbsq);
-            let attacked_sq = (if WHITE { self.ep_square() >> 8 } else { self.ep_square() << 8 }).0.trailing_zeros() as usize;
+            let attacked_sq = (if Col::is_white() { self.ep_square() >> 8 } else { self.ep_square() << 8 }).0.trailing_zeros() as usize;
 
             if !(get_ray_extent_blockers::<true>(BitBoard(RRAYS[1][attacked_sq]), tent_bb).0 & self.get_bitboard_opp(Rook).0 != 0 && get_ray_extent_blockers::<false>(BitBoard(RRAYS[3][attacked_sq]), tent_bb).0 & self.get_bitboard_cur(King).0 != 0)
             && !(get_ray_extent_blockers::<false>(BitBoard(RRAYS[3][attacked_sq]), tent_bb).0 & self.get_bitboard_opp(Rook).0 != 0 && get_ray_extent_blockers::<true>(BitBoard(RRAYS[1][attacked_sq]), tent_bb).0 & self.get_bitboard_cur(King).0 != 0) {
@@ -97,13 +93,19 @@ impl<const WHITE: bool> Position<WHITE> {
 
         bitloop!(pawns {
             let sq = pawns.blsi().trailing_zeros();
-            let bbmoves = self.pawn_quiets(BitBoard(1 << sq)) & !self.opp_pieces() & movemask;
+            let bbmoves = self.pawn_push(BitBoard(1 << sq)) & !self.opp_pieces() & movemask;
+            let bbdoubles = self.pawn_double_push(BitBoard(1 << sq)) & !self.opp_pieces() & movemask;
             let bbpromos = bbmoves & BitBoard(0xFF000000000000FF);
             let bbnonpromos = bbmoves & BitBoard(0x00FFFFFFFFFFFF00);
 
             bitloop!(bbnonpromos {
                 let to = bbnonpromos.trailing_zeros();
                 movelist.push(Move::new(sq as u16, to as u16, MoveFlag::Normal));
+            });
+
+            bitloop!(bbdoubles {
+                let to = bbdoubles.trailing_zeros();
+                movelist.push(Move::new(sq as u16, to as u16, MoveFlag::PawnDoublePush));
             });
 
             bitloop!(bbpromos {
@@ -161,19 +163,19 @@ impl<const WHITE: bool> Position<WHITE> {
         let covered = attacked | self.pieces();
         let sq = (self.get_bitboard(King) & self.cur_pieces()).0.trailing_zeros();
 
-        if WHITE && self.castle_rights()[0] && covered.0 & 0b111000 == 0 {
+        if Col::is_white() && self.castle_rights()[0] && covered.0 & 0b111000 == 0 {
             movelist.push(Move::new(sq as u16, 5, MoveFlag::Castle));
         }
 
-        if WHITE && self.castle_rights()[1] && covered.0 & 0b1110 == 0 {
+        if Col::is_white() && self.castle_rights()[1] && covered.0 & 0b1110 == 0 {
             movelist.push(Move::new(sq as u16, 1, MoveFlag::Castle));
         }
 
-        if Self::BLACK && self.castle_rights()[2] && covered.0 & 0x3800000000000000 == 0 {
+        if !Col::is_white() && self.castle_rights()[2] && covered.0 & 0x3800000000000000 == 0 {
             movelist.push(Move::new(sq as u16, 61, MoveFlag::Castle));
         }
 
-        if Self::BLACK && self.castle_rights()[3] && covered.0 & 0x0E00000000000000 == 0 {
+        if !Col::is_white() && self.castle_rights()[3] && covered.0 & 0x0E00000000000000 == 0 {
             movelist.push(Move::new(sq as u16, 57, MoveFlag::Castle));
         }
     }
