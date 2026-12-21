@@ -1,6 +1,11 @@
+use crate::board::board::BitBoard;
+
 pub const KMOVES: [u64; 64] = knight_moves_lookup();
+pub const KINGMOVES: [u64; 64] = king_moves_lookup();
 pub const BRAYS: [[u64; 64]; 4] = bishop_rays_lookup();
 pub const RRAYS: [[u64; 64]; 4] = rook_rays_lookup();
+pub const BRAYS_FULL: [u64; 64] = bishop_rays_full();
+pub const RRAYS_FULL: [u64; 64] = rook_rays_full();
 
 const fn knight_moves_lookup() -> [u64; 64] {
     let mut k = [0; 64];
@@ -19,6 +24,31 @@ const fn knight_moves_lookup() -> [u64; 64] {
             | if x < 6 && y > 0 { 1 << (i - 6) } else { 0 }
             | if x < 6 && y < 7 { 1 << (i + 10) } else { 0 }
             | if x < 7 && y < 6 { 1 << (i + 17) } else { 0 };
+
+        k[i] = bb;
+        i += 1;
+    }
+
+    k
+}
+
+const fn king_moves_lookup() -> [u64; 64] {
+    let mut k = [0; 64];
+
+    let mut i = 0;
+    while i < 64 {
+        let x = i % 8;
+        let y = i / 8;
+
+        let bb = 0
+            | if x > 0 && y < 7 { 1 << (i + 7) } else { 0 }
+            | if x > 0 { 1 << (i - 1) } else { 0 }
+            | if x > 0 && y > 0 { 1 << (i - 9) } else { 0 }
+            | if y > 0 { 1 << (i - 8) } else { 0 }
+            | if y > 0 && x < 7 { 1 << (i - 7) } else { 0 }
+            | if x < 7 { 1 << (i + 1) } else { 0 }
+            | if x < 7 && y < 7 { 1 << (i + 9) } else { 0 }
+            | if y < 7 { 1 << (i + 8) } else { 0 };
 
         k[i] = bb;
         i += 1;
@@ -139,4 +169,40 @@ const fn rook_rays_lookup() -> [[u64; 64]; 4] {
     }
 
     k
+}
+
+const fn bishop_rays_full() -> [u64; 64] {
+    let mut k = [0; 64];
+
+    let mut i = 0;
+    while i < 64 {
+        k[i] = BRAYS[0][i] | BRAYS[1][i] | BRAYS[2][i] | BRAYS[3][i];
+        i += 1;
+    }
+
+    k
+}
+
+const fn rook_rays_full() -> [u64; 64] {
+    let mut k = [0; 64];
+
+    let mut i = 0;
+    while i < 64 {
+        k[i] = RRAYS[0][i] | RRAYS[1][i] | RRAYS[2][i] | RRAYS[3][i];
+        i += 1;
+    }
+
+    k
+}
+
+pub fn pawn_attacks<const WHITE: bool>(sq: BitBoard) -> BitBoard {
+    if WHITE {
+        (sq << 9) & BitBoard(0xFEFEFEFEFEFEFEFE) | (sq << 7) & BitBoard(0x7F7F7F7F7F7F7F7F)
+    } else {
+        (sq >> 7) & BitBoard(0xFEFEFEFEFEFEFEFE) | (sq >> 9) & BitBoard(0x7F7F7F7F7F7F7F7F)
+    }
+}
+
+pub fn reverse_as_u8(x: u64) -> u64 {
+    return (x as u8).reverse_bits() as u64;
 }

@@ -1,16 +1,28 @@
+use derive_more::Eq;
+
 // Layout: 0000 000000 000000
 //         flag to     from
 pub struct Move {
     data: u16,
 }
 
+#[derive(Clone, Copy, Debug)]
 pub enum MoveFlag {
     Normal = 0,
     Capture = 1,
-    Promotion = 2,
-    CapPromo = 3,
+    PromoKnight = 2,
+    CapPromoKnight = 3,
     Castle = 4,
     EnPassant = 5,
+    PromoBishop = 6,
+    CapPromoBishop = 7,
+    PawnDoublePush = 8,
+
+    PromoRook = 10,
+    CapPromoRook = 11,
+
+    PromoQueen = 14,
+    CapPromoQueen = 15,
 }
 
 impl Move {
@@ -25,13 +37,8 @@ impl Move {
     pub fn flag(&self) -> MoveFlag {
         unsafe { core::mem::transmute((self.data >> 12) as u8) }
     }
-}
 
-pub enum PieceType {
-    Pawn = 0,
-    Knight = 1,
-    Bishop = 2,
-    Rook = 3,
-    Queen = 4,
-    King = 5,
+    pub fn new(from: u16, to: u16, flag: MoveFlag) -> Self {
+        Self { data: from | (to << 6) | ((flag as u16) << 12) }
+    }
 }
