@@ -9,7 +9,7 @@ use derive_more::{BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign
 
 use crate::board::{
     basic_movegen::{BRAYS, KINGMOVES, KMOVES, RRAYS, pawn_attacks, reverse_as_u8},
-    board::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
+    position::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
     moves::{Move, MoveFlag},
 };
 
@@ -406,7 +406,7 @@ impl<Col: PosColor> Position<Col> {
     fn update_checkmask(&mut self, ray: BitBoard, offenders: BitBoard) {
         let bb = ray & offenders & self.opp_pieces();
         if bb.0 > 0 {
-            self.checkmask = self.checkmask & ray;
+            self.checkmask &= ray;
         }
     }
 

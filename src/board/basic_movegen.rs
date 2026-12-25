@@ -1,4 +1,4 @@
-use crate::board::board::{BitBoard, PosColor};
+use crate::board::position::{BitBoard, PosColor};
 
 pub const KMOVES: [u64; 64] = knight_moves_lookup();
 pub const KINGMOVES: [u64; 64] = king_moves_lookup();
@@ -15,8 +15,7 @@ const fn knight_moves_lookup() -> [u64; 64] {
         let x = i % 8;
         let y = i / 8;
 
-        let bb = 0
-            | if x > 0 && y < 6 { 1 << (i + 15) } else { 0 }
+        let bb = if x > 0 && y < 6 { 1 << (i + 15) } else { 0 }
             | if x > 1 && y < 7 { 1 << (i + 6) } else { 0 }
             | if x > 1 && y > 0 { 1 << (i - 10) } else { 0 }
             | if x > 0 && y > 1 { 1 << (i - 17) } else { 0 }
@@ -40,8 +39,7 @@ const fn king_moves_lookup() -> [u64; 64] {
         let x = i % 8;
         let y = i / 8;
 
-        let bb = 0
-            | if x > 0 && y < 7 { 1 << (i + 7) } else { 0 }
+        let bb = if x > 0 && y < 7 { 1 << (i + 7) } else { 0 }
             | if x > 0 { 1 << (i - 1) } else { 0 }
             | if x > 0 && y > 0 { 1 << (i - 9) } else { 0 }
             | if y > 0 { 1 << (i - 8) } else { 0 }
@@ -204,5 +202,5 @@ pub fn pawn_attacks<Col: PosColor>(sq: BitBoard) -> BitBoard {
 }
 
 pub fn reverse_as_u8(x: u64) -> u64 {
-    return (x as u8).reverse_bits() as u64;
+    (x as u8).reverse_bits() as u64
 }

@@ -18,4 +18,3 @@ rpath = false
 [dependencies]
 bitintr = "0.3.0"
 derive_more = { version = "2.1.1", features = ["full"] }
-strum = { version = "0.28.0", features = ["derive"] }

@@ -4,10 +4,10 @@ use crate::{
     bitloop,
     board::{
         basic_movegen::{BRAYS_FULL, KINGMOVES, RRAYS, RRAYS_FULL, pawn_attacks},
-        board::{
+        position::{
             BitBoard,
             PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
-            PosColor, Position, White, get_ray_extent_blockers,
+            PosColor, Position, get_ray_extent_blockers,
         },
         moves::{Move, MoveFlag},
     },

@@ -1,7 +1,7 @@
-use std::fmt::{Debug, Display, write};
+use std::fmt::{Debug, Display};
 
 use crate::board::{
-    board::{
+    position::{
         PieceType::{self, Pawn},
         PosColor, Position,
     },

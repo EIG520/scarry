@@ -1,4 +1,4 @@
-use crate::board::board::{self, Board};
+use crate::board::position::Board;
 
 #[derive(Default)]
 pub struct UCIHandler {
@@ -56,7 +56,7 @@ impl UCIHandler {
     }
 
     pub fn handle_moves<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {
-        while let Some(mv) = inp.next() {
+        for mv in inp {
             self.board.make_move(self.board.as_internal_move(mv));
         }
     }
