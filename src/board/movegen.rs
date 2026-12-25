@@ -22,9 +22,6 @@ impl<Col: PosColor> Position<Col> {
         let unpinmask = !(self.rect_pinmask() | self.diag_pinmask());
         let attacked = self.attacked_squares();
 
-        println!("{unpinmask}");
-        println!("{}", self.checkmask());
-
         self.gen_knight_moves(movelist, unpinmask, self.checkmask());
         self.gen_diag_slider_moves(movelist, unpinmask, self.checkmask());
         self.gen_rect_slider_moves(movelist, unpinmask, self.checkmask());
@@ -72,7 +69,7 @@ impl<Col: PosColor> Position<Col> {
             return;
         }
 
-        let pieces = self.get_bitboard_cur(Pawn) & piecemask & pawn_attacks::<Col>(self.ep_square());
+        let pieces = self.get_bitboard_cur(Pawn) & piecemask & pawn_attacks::<Col::NextColor>(self.ep_square());
 
         bitloop!(pieces {
             let bbsq = pieces.blsi();
@@ -93,8 +90,8 @@ impl<Col: PosColor> Position<Col> {
 
         bitloop!(pawns {
             let sq = pawns.blsi().trailing_zeros();
-            let bbmoves = self.pawn_push(BitBoard(1 << sq)) & !self.opp_pieces() & movemask;
-            let bbdoubles = self.pawn_double_push(BitBoard(1 << sq)) & !self.opp_pieces() & movemask;
+            let bbmoves = self.pawn_push(BitBoard(1 << sq)) & !self.pieces() & movemask;
+            let bbdoubles = self.pawn_double_push(BitBoard(1 << sq)) & !self.pieces() & movemask;
             let bbpromos = bbmoves & BitBoard(0xFF000000000000FF);
             let bbnonpromos = bbmoves & BitBoard(0x00FFFFFFFFFFFF00);
 
@@ -141,7 +138,7 @@ impl<Col: PosColor> Position<Col> {
     }
 
     fn gen_rect_slider_moves(&self, movelist: &mut Vec<Move>, piecemask: BitBoard, movemask: BitBoard) {
-        let pieces = (self.get_bitboard(Bishop) | self.get_bitboard(Queen)) & self.cur_pieces() & piecemask;
+        let pieces = (self.get_bitboard(Rook) | self.get_bitboard(Queen)) & self.cur_pieces() & piecemask;
         bitloop!(pieces {
             let sq = pieces.blsi().trailing_zeros();
             let bbmoves = self.get_sight(sq as usize) & !self.cur_pieces() & BitBoard(RRAYS_FULL[sq as usize]) & movemask;
