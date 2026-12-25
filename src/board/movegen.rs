@@ -4,12 +4,12 @@ use crate::{
     bitloop,
     board::{
         basic_movegen::{BRAYS_FULL, KINGMOVES, RRAYS, RRAYS_FULL, pawn_attacks},
+        moves::{Move, MoveFlag},
         position::{
             BitBoard,
             PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
             PosColor, Position, get_ray_extent_blockers,
         },
-        moves::{Move, MoveFlag},
     },
 };
 
@@ -41,11 +41,11 @@ impl<Col: PosColor> Position<Col> {
     }
 
     fn gen_pawn_attacks(&self, movelist: &mut Vec<Move>, piecemask: BitBoard, movemask: BitBoard) {
-        let pawns = self.get_bitboard(Pawn) & piecemask & self.cur_pieces();
+        let pawns = self.get_bitboard(Pawn) & piecemask & self.pieces_col::<Col>();
 
         bitloop!(pawns {
             let sq = pawns.blsi().trailing_zeros();
-            let bbmoves = pawn_attacks::<Col>(BitBoard(1 << sq)) & self.opp_pieces() & movemask;
+            let bbmoves = pawn_attacks::<Col>(BitBoard(1 << sq)) & self.pieces_col::<Col::NextColor>() & movemask;
             let bbpromos = bbmoves & BitBoard(0xFF000000000000FF);
             let bbnonpromos = bbmoves & BitBoard(0x00FFFFFFFFFFFF00);
 
@@ -69,7 +69,7 @@ impl<Col: PosColor> Position<Col> {
             return;
         }
 
-        let pieces = self.get_bitboard_cur(Pawn) & piecemask & pawn_attacks::<Col::NextColor>(self.ep_square());
+        let pieces = self.get_bitboard_col::<Col>(Pawn) & piecemask & pawn_attacks::<Col::NextColor>(self.ep_square());
 
         bitloop!(pieces {
             let bbsq = pieces.blsi();
@@ -78,15 +78,15 @@ impl<Col: PosColor> Position<Col> {
             let tent_bb = self.pieces() ^ BitBoard(bbsq);
             let attacked_sq = (if Col::is_white() { self.ep_square() >> 8 } else { self.ep_square() << 8 }).0.trailing_zeros() as usize;
 
-            if !(get_ray_extent_blockers::<true>(BitBoard(RRAYS[1][attacked_sq]), tent_bb).0 & self.get_bitboard_opp(Rook).0 != 0 && get_ray_extent_blockers::<false>(BitBoard(RRAYS[3][attacked_sq]), tent_bb).0 & self.get_bitboard_cur(King).0 != 0)
-            && !(get_ray_extent_blockers::<false>(BitBoard(RRAYS[3][attacked_sq]), tent_bb).0 & self.get_bitboard_opp(Rook).0 != 0 && get_ray_extent_blockers::<true>(BitBoard(RRAYS[1][attacked_sq]), tent_bb).0 & self.get_bitboard_cur(King).0 != 0) {
+            if !(get_ray_extent_blockers::<true>(BitBoard(RRAYS[1][attacked_sq]), tent_bb).0 & self.get_bitboard_col::<Col::NextColor>(Rook).0 != 0 && get_ray_extent_blockers::<false>(BitBoard(RRAYS[3][attacked_sq]), tent_bb).0 & self.get_bitboard_col::<Col>(King).0 != 0)
+            && !(get_ray_extent_blockers::<false>(BitBoard(RRAYS[3][attacked_sq]), tent_bb).0 & self.get_bitboard_col::<Col::NextColor>(Rook).0 != 0 && get_ray_extent_blockers::<true>(BitBoard(RRAYS[1][attacked_sq]), tent_bb).0 & self.get_bitboard_col::<Col>(King).0 != 0) {
                 movelist.push(Move::new(sq as u16, self.ep_square().0.trailing_zeros() as u16, MoveFlag::EnPassant));
             }
         });
     }
 
     fn gen_pawn_pushes(&self, movelist: &mut Vec<Move>, piecemask: BitBoard, movemask: BitBoard) {
-        let pawns = self.get_bitboard(Pawn) & self.cur_pieces() & piecemask;
+        let pawns = self.get_bitboard(Pawn) & self.pieces_col::<Col>() & piecemask;
 
         bitloop!(pawns {
             let sq = pawns.blsi().trailing_zeros();
@@ -116,49 +116,49 @@ impl<Col: PosColor> Position<Col> {
     }
 
     fn gen_knight_moves(&self, movelist: &mut Vec<Move>, piecemask: BitBoard, movemask: BitBoard) {
-        let pieces = self.get_bitboard(Knight) & self.cur_pieces() & piecemask;
+        let pieces = self.get_bitboard(Knight) & self.pieces_col::<Col>() & piecemask;
         bitloop!(pieces {
             let sq = pieces.blsi().trailing_zeros();
-            let bbmoves = self.get_sight(sq as usize) & !self.cur_pieces() & movemask;
+            let bbmoves = self.get_sight(sq as usize) & !self.pieces_col::<Col>() & movemask;
             bitloop!(bbmoves {
-                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, norm_flag(BitBoard(bbmoves.blsi()) & self.opp_pieces())))
+                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, norm_flag(BitBoard(bbmoves.blsi()) & self.pieces_col::<Col::NextColor>())))
             });
         });
     }
 
     fn gen_diag_slider_moves(&self, movelist: &mut Vec<Move>, piecemask: BitBoard, movemask: BitBoard) {
-        let pieces = (self.get_bitboard(Bishop) | self.get_bitboard(Queen)) & self.cur_pieces() & piecemask;
+        let pieces = (self.get_bitboard(Bishop) | self.get_bitboard(Queen)) & self.pieces_col::<Col>() & piecemask;
         bitloop!(pieces {
             let sq = pieces.blsi().trailing_zeros();
-            let bbmoves = self.get_sight(sq as usize) & !self.cur_pieces() & BitBoard(BRAYS_FULL[sq as usize]) & movemask;
+            let bbmoves = self.get_sight(sq as usize) & !self.pieces_col::<Col>() & BitBoard(BRAYS_FULL[sq as usize]) & movemask;
             bitloop!(bbmoves {
-                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, norm_flag(BitBoard(bbmoves.blsi()) & self.opp_pieces())));
+                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, norm_flag(BitBoard(bbmoves.blsi()) & self.pieces_col::<Col::NextColor>())));
             });
         });
     }
 
     fn gen_rect_slider_moves(&self, movelist: &mut Vec<Move>, piecemask: BitBoard, movemask: BitBoard) {
-        let pieces = (self.get_bitboard(Rook) | self.get_bitboard(Queen)) & self.cur_pieces() & piecemask;
+        let pieces = (self.get_bitboard(Rook) | self.get_bitboard(Queen)) & self.pieces_col::<Col>() & piecemask;
         bitloop!(pieces {
             let sq = pieces.blsi().trailing_zeros();
-            let bbmoves = self.get_sight(sq as usize) & !self.cur_pieces() & BitBoard(RRAYS_FULL[sq as usize]) & movemask;
+            let bbmoves = self.get_sight(sq as usize) & !self.pieces_col::<Col>() & BitBoard(RRAYS_FULL[sq as usize]) & movemask;
             bitloop!(bbmoves {
-                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, norm_flag(BitBoard(bbmoves.blsi()) & self.opp_pieces())));
+                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, norm_flag(BitBoard(bbmoves.blsi()) & self.pieces_col::<Col::NextColor>())));
             });
         });
     }
 
     fn gen_king_moves(&self, movelist: &mut Vec<Move>, attacked: BitBoard) {
-        let sq = (self.get_bitboard(King) & self.cur_pieces()).0.trailing_zeros();
-        let bbmoves = BitBoard(KINGMOVES[sq as usize]) & !attacked & !self.cur_pieces();
+        let sq = (self.get_bitboard(King) & self.pieces_col::<Col>()).0.trailing_zeros();
+        let bbmoves = BitBoard(KINGMOVES[sq as usize]) & !attacked & !self.pieces_col::<Col>();
         bitloop!(bbmoves {
-            movelist.push(Move::new(sq as u16, bbmoves.trailing_zeros() as u16, norm_flag(BitBoard(bbmoves.blsi()) & self.opp_pieces())))
+            movelist.push(Move::new(sq as u16, bbmoves.trailing_zeros() as u16, norm_flag(BitBoard(bbmoves.blsi()) & self.pieces_col::<Col::NextColor>())))
         });
     }
 
     fn gen_castles(&self, movelist: &mut Vec<Move>, attacked: BitBoard) {
         let covered = attacked | self.pieces();
-        let sq = (self.get_bitboard(King) & self.cur_pieces()).0.trailing_zeros();
+        let sq = (self.get_bitboard(King) & self.pieces_col::<Col>()).0.trailing_zeros();
 
         if Col::is_white() && self.castle_rights()[0] && covered.0 & 0b111000 == 0 {
             movelist.push(Move::new(sq as u16, 5, MoveFlag::Castle));

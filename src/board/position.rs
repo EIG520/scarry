@@ -9,8 +9,8 @@ use derive_more::{BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign
 
 use crate::board::{
     basic_movegen::{BRAYS, KINGMOVES, KMOVES, RRAYS, pawn_attacks, reverse_as_u8},
-    position::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
     moves::{Move, MoveFlag},
+    position::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
 };
 
 #[macro_export]
@@ -183,8 +183,6 @@ impl<Col: PosColor> Position<Col> {
     pub fn with_move(&self, mv: Move) -> Position<Col::NextColor> {
         let mut newpos = self.with_null_move();
 
-        // println!("{}", mv.from_sq().trailing_zeros());
-
         // TODO: use mailboxes
         let pt = self.piece_on_square(mv.from_sq().trailing_zeros() as usize);
 
@@ -210,16 +208,16 @@ impl<Col: PosColor> Position<Col> {
         }
 
         *newpos.get_bitboard_mut(pt) ^= BitBoard(mv.to_sq() | mv.from_sq());
-        *newpos.opp_pieces_mut() ^= BitBoard(mv.to_sq() | mv.from_sq());
+        *newpos.pieces_col_mut::<Col>() ^= BitBoard(mv.to_sq() | mv.from_sq());
 
         if mv.flag() == MoveFlag::EnPassant {
             let asq = newpos.pawn_push(BitBoard(mv.to_sq()));
             *newpos.get_bitboard_mut(Pawn) ^= asq;
-            *newpos.cur_pieces_mut() ^= asq;
+            *newpos.pieces_col_mut::<Col::NextColor>() ^= asq;
         } else if mv.is_capture() {
             let cpt = self.piece_on_square(mv.to_sq().trailing_zeros() as usize);
             *newpos.get_bitboard_mut(cpt) ^= BitBoard(mv.to_sq());
-            *newpos.cur_pieces_mut() ^= BitBoard(mv.to_sq());
+            *newpos.pieces_col_mut::<Col::NextColor>() ^= BitBoard(mv.to_sq());
         }
 
         if mv.is_promo() {
@@ -274,42 +272,42 @@ impl<Col: PosColor> Position<Col> {
             self.can_see[idx] = BitBoard(KMOVES[idx]);
         });
 
-        let bb = self.get_bitboard_cur(Bishop);
+        let bb = self.get_bitboard_col::<Col>(Bishop);
         bitloop!(bb {
             self.clear_sight(bb.blsi());
-            self.populate_bishop_sight_noclear_cur(bb.blsi());
+            self.populate_bishop_sight_noclear::<Col>(bb.blsi());
         });
 
-        let bb = self.get_bitboard_opp(Bishop);
+        let bb = self.get_bitboard_col::<Col::NextColor>(Bishop);
         bitloop!(bb {
             self.clear_sight(bb.blsi());
-            self.populate_bishop_sight_noclear_opp(bb.blsi());
+            self.populate_bishop_sight_noclear::<Col::NextColor>(bb.blsi());
         });
 
-        let bb = self.get_bitboard_cur(Rook);
+        let bb = self.get_bitboard_col::<Col>(Rook);
         bitloop!(bb {
             self.clear_sight(bb.blsi());
-            self.populate_rook_sight_noclear_cur(bb.blsi());
+            self.populate_rook_sight_noclear::<Col>(bb.blsi());
         });
 
-        let bb = self.get_bitboard_opp(Rook);
+        let bb = self.get_bitboard_col::<Col::NextColor>(Rook);
         bitloop!(bb {
             self.clear_sight(bb.blsi());
-            self.populate_rook_sight_noclear_opp(bb.blsi());
+            self.populate_rook_sight_noclear::<Col::NextColor>(bb.blsi());
         });
 
-        let bb = self.get_bitboard_cur(Queen);
+        let bb = self.get_bitboard_col::<Col>(Queen);
         bitloop!(bb {
             self.clear_sight(bb.blsi());
-            self.populate_bishop_sight_noclear_cur(bb.blsi());
-            self.populate_rook_sight_noclear_cur(bb.blsi());
+            self.populate_bishop_sight_noclear::<Col>(bb.blsi());
+            self.populate_rook_sight_noclear::<Col>(bb.blsi());
         });
 
-        let bb = self.get_bitboard_opp(Queen);
+        let bb = self.get_bitboard_col::<Col::NextColor>(Queen);
         bitloop!(bb {
             self.clear_sight(bb.blsi());
-            self.populate_bishop_sight_noclear_opp(bb.blsi());
-            self.populate_rook_sight_noclear_opp(bb.blsi());
+            self.populate_bishop_sight_noclear::<Col::NextColor>(bb.blsi());
+            self.populate_rook_sight_noclear::<Col::NextColor>(bb.blsi());
         });
 
         let bb = self.get_bitboard(King);
@@ -333,36 +331,20 @@ impl<Col: PosColor> Position<Col> {
         self.can_see[sq.trailing_zeros() as usize] = BitBoard(0);
     }
 
-    pub fn populate_bishop_sight_noclear_cur(&mut self, sq: u64) {
+    pub fn populate_bishop_sight_noclear<C: PosColor>(&mut self, sq: u64) {
         let idx = sq.trailing_zeros() as usize;
-        self.can_see[idx] |= self.get_ray_extent_cur::<false>(BitBoard(BRAYS[0][idx]))
-            | self.get_ray_extent_cur::<true>(BitBoard(BRAYS[1][idx]))
-            | self.get_ray_extent_cur::<true>(BitBoard(BRAYS[2][idx]))
-            | self.get_ray_extent_cur::<false>(BitBoard(BRAYS[3][idx]));
+        self.can_see[idx] |= self.get_ray_extent::<C, false>(BitBoard(BRAYS[0][idx]))
+            | self.get_ray_extent::<C, true>(BitBoard(BRAYS[1][idx]))
+            | self.get_ray_extent::<C, true>(BitBoard(BRAYS[2][idx]))
+            | self.get_ray_extent::<C, false>(BitBoard(BRAYS[3][idx]));
     }
 
-    pub fn populate_rook_sight_noclear_cur(&mut self, sq: u64) {
+    pub fn populate_rook_sight_noclear<C: PosColor>(&mut self, sq: u64) {
         let idx = sq.trailing_zeros() as usize;
-        self.can_see[idx] |= self.get_ray_extent_cur::<false>(BitBoard(RRAYS[0][idx]))
-            | self.get_ray_extent_cur::<true>(BitBoard(RRAYS[1][idx]))
-            | self.get_ray_extent_cur::<true>(BitBoard(RRAYS[2][idx]))
-            | self.get_ray_extent_cur::<false>(BitBoard(RRAYS[3][idx]));
-    }
-
-    pub fn populate_bishop_sight_noclear_opp(&mut self, sq: u64) {
-        let idx = sq.trailing_zeros() as usize;
-        self.can_see[idx] |= self.get_ray_extent_opp::<false>(BitBoard(BRAYS[0][idx]))
-            | self.get_ray_extent_opp::<true>(BitBoard(BRAYS[1][idx]))
-            | self.get_ray_extent_opp::<true>(BitBoard(BRAYS[2][idx]))
-            | self.get_ray_extent_opp::<false>(BitBoard(BRAYS[3][idx]));
-    }
-
-    pub fn populate_rook_sight_noclear_opp(&mut self, sq: u64) {
-        let idx = sq.trailing_zeros() as usize;
-        self.can_see[idx] |= self.get_ray_extent_opp::<false>(BitBoard(RRAYS[0][idx]))
-            | self.get_ray_extent_opp::<true>(BitBoard(RRAYS[1][idx]))
-            | self.get_ray_extent_opp::<true>(BitBoard(RRAYS[2][idx]))
-            | self.get_ray_extent_opp::<false>(BitBoard(RRAYS[3][idx]));
+        self.can_see[idx] |= self.get_ray_extent::<C, false>(BitBoard(RRAYS[0][idx]))
+            | self.get_ray_extent::<C, true>(BitBoard(RRAYS[1][idx]))
+            | self.get_ray_extent::<C, true>(BitBoard(RRAYS[2][idx]))
+            | self.get_ray_extent::<C, false>(BitBoard(RRAYS[3][idx]));
     }
 
     pub fn get_bitboard(&self, pt: PieceType) -> BitBoard {
@@ -372,22 +354,22 @@ impl<Col: PosColor> Position<Col> {
     pub fn refresh_checkmask(&mut self) {
         self.checkmask = BitBoard(0xFFFFFFFFFFFFFFFF);
 
-        let king = self.get_bitboard(King) & self.cur_pieces();
+        let king = self.get_bitboard(King) & self.pieces_col::<Col>();
         let idx = king.0.trailing_zeros() as usize;
 
         let diag_sliders = self.get_bitboard(Bishop) | self.get_bitboard(Queen);
-        self.update_checkmask(self.get_ray_extent_opp::<false>(BitBoard(BRAYS[0][idx])), diag_sliders);
-        self.update_checkmask(self.get_ray_extent_opp::<true>(BitBoard(BRAYS[1][idx])), diag_sliders);
-        self.update_checkmask(self.get_ray_extent_opp::<true>(BitBoard(BRAYS[2][idx])), diag_sliders);
-        self.update_checkmask(self.get_ray_extent_opp::<false>(BitBoard(BRAYS[3][idx])), diag_sliders);
+        self.update_checkmask(self.get_ray_extent::<Col::NextColor, false>(BitBoard(BRAYS[0][idx])), diag_sliders);
+        self.update_checkmask(self.get_ray_extent::<Col::NextColor, true>(BitBoard(BRAYS[1][idx])), diag_sliders);
+        self.update_checkmask(self.get_ray_extent::<Col::NextColor, true>(BitBoard(BRAYS[2][idx])), diag_sliders);
+        self.update_checkmask(self.get_ray_extent::<Col::NextColor, false>(BitBoard(BRAYS[3][idx])), diag_sliders);
 
         let rect_sliders = self.get_bitboard(Rook) | self.get_bitboard(Queen);
-        self.update_checkmask(self.get_ray_extent_opp::<false>(BitBoard(RRAYS[0][idx])), rect_sliders);
-        self.update_checkmask(self.get_ray_extent_opp::<true>(BitBoard(RRAYS[1][idx])), rect_sliders);
-        self.update_checkmask(self.get_ray_extent_opp::<true>(BitBoard(RRAYS[2][idx])), rect_sliders);
-        self.update_checkmask(self.get_ray_extent_opp::<false>(BitBoard(RRAYS[3][idx])), rect_sliders);
+        self.update_checkmask(self.get_ray_extent::<Col::NextColor, false>(BitBoard(RRAYS[0][idx])), rect_sliders);
+        self.update_checkmask(self.get_ray_extent::<Col::NextColor, true>(BitBoard(RRAYS[1][idx])), rect_sliders);
+        self.update_checkmask(self.get_ray_extent::<Col::NextColor, true>(BitBoard(RRAYS[2][idx])), rect_sliders);
+        self.update_checkmask(self.get_ray_extent::<Col::NextColor, false>(BitBoard(RRAYS[3][idx])), rect_sliders);
 
-        let knight_checker = BitBoard(KMOVES[idx]) & self.get_bitboard(Knight) & self.opp_pieces();
+        let knight_checker = BitBoard(KMOVES[idx]) & self.get_bitboard(Knight) & self.pieces_col::<Col::NextColor>();
         if knight_checker.0 > 0 {
             self.checkmask &= knight_checker;
         }
@@ -397,21 +379,21 @@ impl<Col: PosColor> Position<Col> {
         } else {
             (king >> 7) & BitBoard(0xFEFEFEFEFEFEFEFE) | (king >> 9) & BitBoard(0x7F7F7F7F7F7F7F7F)
         } & self.get_bitboard(Pawn)
-            & self.opp_pieces();
+            & self.pieces_col::<Col::NextColor>();
         if pawn_checker.0 > 0 {
             self.checkmask &= pawn_checker;
         }
     }
 
     fn update_checkmask(&mut self, ray: BitBoard, offenders: BitBoard) {
-        let bb = ray & offenders & self.opp_pieces();
+        let bb = ray & offenders & self.pieces_col::<Col::NextColor>();
         if bb.0 > 0 {
             self.checkmask &= ray;
         }
     }
 
     pub fn diag_pinmask(&self) -> BitBoard {
-        let king = self.get_bitboard(King) & self.cur_pieces();
+        let king = self.get_bitboard(King) & self.pieces_col::<Col>();
         let idx = king.0.trailing_zeros() as usize;
 
         let mut pinmask = BitBoard(0);
@@ -425,7 +407,7 @@ impl<Col: PosColor> Position<Col> {
     }
 
     pub fn rect_pinmask(&self) -> BitBoard {
-        let king = self.get_bitboard(King) & self.cur_pieces();
+        let king = self.get_bitboard(King) & self.pieces_col::<Col>();
         let idx = king.0.trailing_zeros() as usize;
 
         let mut pinmask = BitBoard(0);
@@ -439,7 +421,11 @@ impl<Col: PosColor> Position<Col> {
     }
 
     fn pinmask_update(&self, xray: BitBoard, offenders: BitBoard) -> BitBoard {
-        if xray & offenders & self.opp_pieces() != BitBoard(0) { xray } else { BitBoard(0) }
+        if xray & offenders & self.pieces_col::<Col::NextColor>() != BitBoard(0) {
+            xray
+        } else {
+            BitBoard(0)
+        }
     }
 
     pub fn checkmask(&self) -> BitBoard {
@@ -450,40 +436,24 @@ impl<Col: PosColor> Position<Col> {
         &mut self.piece_boards[pt as usize]
     }
 
-    pub fn get_bitboard_cur(&self, pt: PieceType) -> BitBoard {
-        self.get_bitboard(pt) & self.cur_pieces()
+    pub fn get_bitboard_col<C: PosColor>(&self, pt: PieceType) -> BitBoard {
+        self.get_bitboard(pt) & self.pieces_col::<C>()
     }
 
-    pub fn get_bitboard_opp(&self, pt: PieceType) -> BitBoard {
-        self.get_bitboard(pt) & self.opp_pieces()
+    pub fn pieces_col<C: PosColor>(&self) -> BitBoard {
+        if C::is_white() { self.white_pieces } else { self.black_pieces }
     }
 
-    pub fn cur_pieces(&self) -> BitBoard {
-        if Col::is_white() { self.white_pieces } else { self.black_pieces }
-    }
-
-    pub fn opp_pieces(&self) -> BitBoard {
-        if !Col::is_white() { self.white_pieces } else { self.black_pieces }
-    }
-
-    pub fn cur_pieces_mut(&mut self) -> &mut BitBoard {
-        if Col::is_white() { &mut self.white_pieces } else { &mut self.black_pieces }
-    }
-
-    pub fn opp_pieces_mut(&mut self) -> &mut BitBoard {
-        if Col::is_white() { &mut self.black_pieces } else { &mut self.white_pieces }
+    pub fn pieces_col_mut<C: PosColor>(&mut self) -> &mut BitBoard {
+        if C::is_white() { &mut self.white_pieces } else { &mut self.black_pieces }
     }
 
     pub fn pieces(&self) -> BitBoard {
-        self.cur_pieces() | self.opp_pieces()
+        self.white_pieces | self.black_pieces
     }
 
-    pub fn get_ray_extent_cur<const REV: bool>(&self, ray: BitBoard) -> BitBoard {
-        get_ray_extent_blockers::<REV>(ray, self.pieces() ^ self.get_bitboard_opp(King))
-    }
-
-    pub fn get_ray_extent_opp<const REV: bool>(&self, ray: BitBoard) -> BitBoard {
-        get_ray_extent_blockers::<REV>(ray, self.pieces() ^ self.get_bitboard_cur(King))
+    pub fn get_ray_extent<C: PosColor, const REV: bool>(&self, ray: BitBoard) -> BitBoard {
+        get_ray_extent_blockers::<REV>(ray, self.pieces() ^ self.get_bitboard_col::<C::NextColor>(King))
     }
 
     pub fn get_xray_extent<const REV: bool>(&self, ray: BitBoard) -> BitBoard {
@@ -505,7 +475,7 @@ impl<Col: PosColor> Position<Col> {
     pub fn attacked_squares(&self) -> BitBoard {
         let mut attacked = BitBoard(0);
 
-        let bb = self.opp_pieces();
+        let bb = self.pieces_col::<Col::NextColor>();
         bitloop!(bb {
             let sq = bb.trailing_zeros();
             attacked |= self.get_sight(sq as usize);

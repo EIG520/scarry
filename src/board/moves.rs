@@ -1,12 +1,12 @@
 use std::fmt::{Debug, Display};
 
 use crate::board::{
+    moves::MoveFlag::{
+        CapPromoBishop, CapPromoKnight, CapPromoQueen, CapPromoRook, PromoBishop, PromoKnight, PromoQueen, PromoRook,
+    },
     position::{
         PieceType::{self, Pawn},
         PosColor, Position,
-    },
-    moves::MoveFlag::{
-        CapPromoBishop, CapPromoKnight, CapPromoQueen, CapPromoRook, PromoBishop, PromoKnight, PromoQueen, PromoRook,
     },
 };
 
@@ -89,7 +89,9 @@ impl Move {
 
         let mut flag = MoveFlag::Normal;
 
-        if pos.piece_on_square(from_sq as usize) == Pawn && to_sq == from_sq + 16 || to_sq == from_sq - 16 {
+        if pos.piece_on_square(from_sq as usize) == Pawn && to_sq == from_sq.wrapping_add(16)
+            || to_sq == from_sq.wrapping_sub(16)
+        {
             flag = MoveFlag::PawnDoublePush
         }
 
