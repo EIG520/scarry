@@ -509,6 +509,7 @@ impl<Col: PosColor> Position<Col> {
             | self.get_ray_extent::<C, false>(BitBoard(RRAYS[3][idx]));
     }
 
+    #[inline(always)]
     pub fn update_diag_seen_sight<C: PosColor>(&mut self, sq: u64) {
         let idx = sq.trailing_zeros() as usize;
 
@@ -532,6 +533,7 @@ impl<Col: PosColor> Position<Col> {
         }
     }
 
+    #[inline(always)]
     pub fn update_rect_seen_sight<C: PosColor>(&mut self, sq: u64) {
         let idx = sq.trailing_zeros() as usize;
 
