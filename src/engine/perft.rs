@@ -14,9 +14,9 @@ impl Board {
         let mut mvlist = Vec::with_capacity(30);
         self.gen_moves(&mut mvlist);
 
-        if depth == 1 && !ROOT {
-            return mvlist.len() as u128;
-        }
+        // if depth == 1 && !ROOT {
+        //     return mvlist.len() as u128;
+        // }
 
         for mv in mvlist {
             if ROOT {

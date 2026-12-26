@@ -283,13 +283,9 @@ impl<Col: PosColor> Position<Col> {
         }
 
         self.update_diag_seen_sight::<Col>(mv.to_sq());
-        self.update_diag_seen_sight::<Col::NextColor>(mv.to_sq());
         self.update_diag_seen_sight::<Col>(mv.from_sq());
-        self.update_diag_seen_sight::<Col::NextColor>(mv.from_sq());
         self.update_rect_seen_sight::<Col>(mv.to_sq());
-        self.update_rect_seen_sight::<Col::NextColor>(mv.to_sq());
         self.update_rect_seen_sight::<Col>(mv.from_sq());
-        self.update_rect_seen_sight::<Col::NextColor>(mv.from_sq());
 
         // println!("{}", mv);
         // println!("{}", self.pieces());
@@ -526,13 +522,13 @@ impl<Col: PosColor> Position<Col> {
         let ray = BitBoard(BRAYS[DIR][idx]);
 
         let b = self.get_ray_extent::<C, REV>(ray)
-            & (self.get_bitboard_col::<C>(Bishop) | self.get_bitboard_col::<C>(Queen));
+            & (self.get_bitboard(Bishop) | self.get_bitboard(Queen));
         if b.0 != 0 {
             let idxi = b.0.trailing_zeros() as usize;
 
             let inray = BitBoard(BRAYS[(DIR + 2) % 4][idxi]);
             self.can_see[idxi] &= !inray;
-            self.can_see[idxi] |= self.get_ray_extent::<C, NREV>(inray)
+            self.can_see[idxi] |= if (b & (self.pieces_col::<C>())).0 == 0 { self.get_ray_extent::<C::NextColor, NREV>(inray) } else { self.get_ray_extent::<C, NREV>(inray) }
         }
     }
 
@@ -549,13 +545,13 @@ impl<Col: PosColor> Position<Col> {
         let ray = BitBoard(RRAYS[DIR][idx]);
 
         let b =
-            self.get_ray_extent::<C, REV>(ray) & (self.get_bitboard_col::<C>(Rook) | self.get_bitboard_col::<C>(Queen));
+            self.get_ray_extent::<C, REV>(ray) & (self.get_bitboard(Rook) | self.get_bitboard(Queen));
         if b.0 != 0 {
             let idxi = b.0.trailing_zeros() as usize;
 
             let inray = BitBoard(RRAYS[(DIR + 2) % 4][idxi]);
             self.can_see[idxi] &= !inray;
-            self.can_see[idxi] |= self.get_ray_extent::<C, NREV>(inray)
+            self.can_see[idxi] |= if (b & (self.pieces_col::<C>())).0 == 0 { self.get_ray_extent::<C::NextColor, NREV>(inray) } else { self.get_ray_extent::<C, NREV>(inray) }
         }
     }
 
