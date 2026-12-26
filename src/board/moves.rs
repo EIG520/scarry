@@ -95,8 +95,12 @@ impl Move {
             flag = MoveFlag::PawnDoublePush
         }
 
-        if pos.piece_on_square(from_sq as usize) == Pawn 
-            && (to_sq == from_sq.wrapping_add(7) || to_sq == from_sq.wrapping_add(9) || to_sq == from_sq.wrapping_sub(7) || to_sq == from_sq.wrapping_sub(9)) {
+        if pos.piece_on_square(from_sq as usize) == Pawn
+            && (to_sq == from_sq.wrapping_add(7)
+                || to_sq == from_sq.wrapping_add(9)
+                || to_sq == from_sq.wrapping_sub(7)
+                || to_sq == from_sq.wrapping_sub(9))
+        {
             flag = MoveFlag::EnPassant
         }
 

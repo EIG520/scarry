@@ -1,5 +1,7 @@
 use std::{
-    any::Any, arch::x86_64::{_blsmsk_u64, _blsr_u64, _pdep_u64, _pext_u64}, fmt::{Debug, Display}, marker::PhantomData,
+    arch::x86_64::{_blsmsk_u64, _blsr_u64, _pdep_u64, _pext_u64},
+    fmt::{Debug, Display},
+    marker::PhantomData,
 };
 
 use bitintr::Blsi;
@@ -138,8 +140,8 @@ pub enum AnyPosition {
 impl AnyPosition {
     pub fn swap_color(&mut self) {
         *self = match self {
-            AnyPosition::White(p) => { AnyPosition::Black(p.with_opp_color()) }
-            AnyPosition::Black(p) => { AnyPosition::White(p.with_opp_color()) }
+            AnyPosition::White(p) => AnyPosition::Black(p.with_opp_color()),
+            AnyPosition::Black(p) => AnyPosition::White(p.with_opp_color()),
         }
     }
 
@@ -217,7 +219,6 @@ impl<Col: PosColor> Position<Col> {
         self.hmc += 1;
         self.checkmask = BitBoard(0xFFFFFFFFFFFFFFFF);
 
-
         // TODO: use mailboxes
         let pt = self.piece_on_square(mv.from_sq().trailing_zeros() as usize);
 
@@ -251,25 +252,34 @@ impl<Col: PosColor> Position<Col> {
         *self.get_bitboard_mut(pt) ^= BitBoard(mv.to_sq() | mv.from_sq());
         *self.pieces_col_mut::<Col::NextColor>() ^= BitBoard(mv.to_sq() | mv.from_sq());
 
-
         // Incremental attack table updates
         self.clear_sight(mv.to_sq());
 
         match pt {
-            Pawn => { if !Col::is_white() {
-                self.populate_white_pawn_sight(mv.to_sq())
-            } else {
-                self.populate_black_pawn_sight(mv.to_sq())
-            }}
-            Knight => { self.can_see[mv.to_sq().trailing_zeros() as usize] = BitBoard(KMOVES[mv.to_sq().trailing_zeros() as usize]) }
-            Bishop => { self.populate_bishop_sight_noclear::<Col::NextColor>(mv.to_sq()) }
-            Rook => { self.populate_rook_sight_noclear::<Col::NextColor>(mv.to_sq()) }
+            Pawn => {
+                if !Col::is_white() {
+                    self.populate_white_pawn_sight(mv.to_sq())
+                } else {
+                    self.populate_black_pawn_sight(mv.to_sq())
+                }
+            }
+            Knight => {
+                self.can_see[mv.to_sq().trailing_zeros() as usize] =
+                    BitBoard(KMOVES[mv.to_sq().trailing_zeros() as usize])
+            }
+            Bishop => self.populate_bishop_sight_noclear::<Col::NextColor>(mv.to_sq()),
+            Rook => self.populate_rook_sight_noclear::<Col::NextColor>(mv.to_sq()),
             Queen => {
                 self.populate_bishop_sight_noclear::<Col::NextColor>(mv.to_sq());
                 self.populate_rook_sight_noclear::<Col::NextColor>(mv.to_sq())
             }
-            King => { self.can_see[mv.to_sq().trailing_zeros() as usize] = BitBoard(KINGMOVES[mv.to_sq().trailing_zeros() as usize]) }
-            PieceType::None => { todo!() }
+            King => {
+                self.can_see[mv.to_sq().trailing_zeros() as usize] =
+                    BitBoard(KINGMOVES[mv.to_sq().trailing_zeros() as usize])
+            }
+            PieceType::None => {
+                todo!()
+            }
         }
 
         self.update_diag_seen_sight::<Col>(mv.to_sq());
@@ -280,8 +290,6 @@ impl<Col: PosColor> Position<Col> {
         self.update_rect_seen_sight::<Col::NextColor>(mv.to_sq());
         self.update_rect_seen_sight::<Col>(mv.from_sq());
         self.update_rect_seen_sight::<Col::NextColor>(mv.from_sq());
-
-
 
         // println!("{}", mv);
         // println!("{}", self.pieces());
@@ -516,8 +524,9 @@ impl<Col: PosColor> Position<Col> {
 
     fn update_diag_sight_dir<C: PosColor, const DIR: usize, const REV: bool, const NREV: bool>(&mut self, idx: usize) {
         let ray = BitBoard(BRAYS[DIR][idx]);
-        
-        let b = self.get_ray_extent::<C, REV>(ray) & (self.get_bitboard_col::<C>(Bishop) | self.get_bitboard_col::<C>(Queen));
+
+        let b = self.get_ray_extent::<C, REV>(ray)
+            & (self.get_bitboard_col::<C>(Bishop) | self.get_bitboard_col::<C>(Queen));
         if b.0 != 0 {
             let idxi = b.0.trailing_zeros() as usize;
 
@@ -538,8 +547,9 @@ impl<Col: PosColor> Position<Col> {
 
     fn update_rect_sight_dir<C: PosColor, const DIR: usize, const REV: bool, const NREV: bool>(&mut self, idx: usize) {
         let ray = BitBoard(RRAYS[DIR][idx]);
-        
-        let b = self.get_ray_extent::<C, REV>(ray) & (self.get_bitboard_col::<C>(Rook) | self.get_bitboard_col::<C>(Queen));
+
+        let b =
+            self.get_ray_extent::<C, REV>(ray) & (self.get_bitboard_col::<C>(Rook) | self.get_bitboard_col::<C>(Queen));
         if b.0 != 0 {
             let idxi = b.0.trailing_zeros() as usize;
 
