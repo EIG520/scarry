@@ -12,12 +12,22 @@ use crate::board::{
 };
 
 #[macro_export]
-macro_rules! unpack_pos {
+macro_rules! unpack_maybe_pos {
     ($x:tt$z:tt$y:block) => {
         match $x {
             Some(AnyPosition::White($z)) => $y
             Some(AnyPosition::Black($z)) => $y
             None => {todo!()}
+        }
+    }
+}
+
+#[macro_export]
+macro_rules! unpack_pos {
+    ($x:tt$z:tt$y:block) => {
+        match $x {
+            AnyPosition::White($z) => $y
+            AnyPosition::Black($z) => $y
         }
     }
 }
@@ -28,23 +38,13 @@ pub struct Board {
 
 impl Board {
     pub fn make_move(&mut self, mv: Move) {
-        match self.positions.last() {
-            Some(AnyPosition::White(p)) => {
-                self.positions.push(AnyPosition::Black(p.with_move(mv)));
-            }
-            Some(AnyPosition::Black(p)) => {
-                self.positions.push(AnyPosition::White(p.with_move(mv)));
-            }
-            None => {}
-        }
+        self.positions.extend_from_within((self.positions.len() - 1)..);
+        // println!("{}", self.positions.len());
+        self.positions.last_mut().expect("empty position list").make_move(mv);
     }
 
     pub fn gen_moves(&mut self, mvlist: &mut Vec<Move>) {
-        let last = self.positions.last_mut();
-
-        unpack_pos!(last p {
-            p.gen_moves(mvlist);
-        });
+        self.positions.last_mut().expect("empty position list").gen_moves(mvlist);
     }
 
     pub fn undo(&mut self) {
@@ -54,23 +54,21 @@ impl Board {
     pub fn as_internal_move(&self, mv: &str) -> Move {
         let last = self.positions.last();
 
-        unpack_pos!(last p {
+        unpack_maybe_pos!(last p {
             Move::from_chess(p, mv)
         })
     }
 
     pub fn occupancy(&self) -> BitBoard {
-        let last = self.positions.last();
-
-        unpack_pos!(last p {
-            p.pieces()
-        })
+        self.positions.last().expect("empty position list").occupancy()
     }
 }
 
 impl Default for Board {
     fn default() -> Self {
-        Self { positions: vec![AnyPosition::White(Position::<White>::default())] }
+        let mut s = Self { positions: vec![AnyPosition::White(Position::<White>::default())] };
+        s.positions.reserve(30);
+        s
     }
 }
 
@@ -100,7 +98,9 @@ pub enum PieceType {
 }
 
 // TITLE CARD
+#[derive(Clone, Copy)]
 pub struct White {}
+#[derive(Clone, Copy)]
 pub struct Black {}
 
 pub trait PosColor {
@@ -129,11 +129,42 @@ impl PosColor for Black {
     }
 }
 
+#[derive(Clone)]
 pub enum AnyPosition {
     White(Position<White>),
     Black(Position<Black>),
 }
 
+impl AnyPosition {
+    pub fn swap_color(&mut self) {
+        *self = match self {
+            AnyPosition::White(p) => { AnyPosition::Black(p.with_opp_color()) }
+            AnyPosition::Black(p) => { AnyPosition::White(p.with_opp_color()) }
+        }
+    }
+
+    pub fn make_move(&mut self, mv: Move) {
+        self.swap_color();
+
+        unpack_pos!(self p {
+            p.make_move(mv);
+        });
+    }
+
+    pub fn gen_moves(&mut self, mvlist: &mut Vec<Move>) {
+        unpack_pos!(self p {
+            p.gen_moves(mvlist);
+        })
+    }
+
+    pub fn occupancy(&self) -> BitBoard {
+        unpack_pos!(self p {
+            p.pieces()
+        })
+    }
+}
+
+#[derive(Clone)]
 pub struct Position<Col: PosColor> {
     white_pieces: BitBoard,
     black_pieces: BitBoard,
@@ -178,35 +209,48 @@ impl<Col: PosColor> Default for Position<Col> {
 }
 
 impl<Col: PosColor> Position<Col> {
-    pub fn with_move(&self, mv: Move) -> Position<Col::NextColor> {
-        let mut newpos = self.with_null_move();
+    // Makes a move without swapping color
+    pub fn make_move(&mut self, mv: Move) {
+        // println!("{}", self.white_pieces);
+        // println!("{}", self.black_pieces);
+        self.en_passant = BitBoard(0);
+        self.hmc += 1;
+        self.checkmask = BitBoard(0xFFFFFFFFFFFFFFFF);
+
 
         // TODO: use mailboxes
         let pt = self.piece_on_square(mv.from_sq().trailing_zeros() as usize);
 
         if mv.flag() == MoveFlag::PawnDoublePush {
-            newpos.en_passant = self.pawn_push(BitBoard(mv.from_sq()));
+            self.en_passant = self.pawn_push::<Col::NextColor>(BitBoard(mv.from_sq()));
         }
 
         if self.get_bitboard(Pawn).0 & mv.from_sq() > 0 || mv.is_capture() {
-            newpos.hmc = 0;
+            self.hmc = 0;
         }
 
         if self.get_bitboard(King).0 & mv.from_sq() > 0 {
-            newpos.clear_opp_kingside_castle_rights();
-            newpos.clear_opp_queenside_castle_rights();
+            self.clear_opp_kingside_castle_rights();
+            self.clear_opp_queenside_castle_rights();
         }
 
         if self.queenside_rook_start().0 & mv.from_sq() > 0 {
-            newpos.clear_opp_queenside_castle_rights();
+            self.clear_opp_queenside_castle_rights();
         }
 
         if self.kingside_rook_start().0 & mv.from_sq() > 0 {
-            newpos.clear_opp_kingside_castle_rights();
+            self.clear_opp_kingside_castle_rights();
         }
 
-        *newpos.get_bitboard_mut(pt) ^= BitBoard(mv.to_sq() | mv.from_sq());
-        *newpos.pieces_col_mut::<Col>() ^= BitBoard(mv.to_sq() | mv.from_sq());
+        if mv.is_capture() && mv.flag() != MoveFlag::EnPassant {
+            let cpt = self.piece_on_square(mv.to_sq().trailing_zeros() as usize);
+            *self.get_bitboard_mut(cpt) ^= BitBoard(mv.to_sq());
+            *self.pieces_col_mut::<Col>() ^= BitBoard(mv.to_sq());
+        }
+
+        *self.get_bitboard_mut(pt) ^= BitBoard(mv.to_sq() | mv.from_sq());
+        *self.pieces_col_mut::<Col::NextColor>() ^= BitBoard(mv.to_sq() | mv.from_sq());
+
 
         // Incremental attack table updates
         // newpos.clear_sight(mv.to_sq());
@@ -237,46 +281,47 @@ impl<Col: PosColor> Position<Col> {
         // newpos.update_rect_seen_sight::<Col>(mv.from_sq());
         // newpos.update_rect_seen_sight::<Col::NextColor>(mv.from_sq());
 
+
+
+        // println!("{}", mv);
+        // println!("{}", self.pieces());
+
+        // println!("{}", self.get_bitboard(Pawn));
+
         if mv.flag() == MoveFlag::EnPassant {
-            let asq = newpos.pawn_push(BitBoard(mv.to_sq()));
-            *newpos.get_bitboard_mut(Pawn) ^= asq;
-            *newpos.pieces_col_mut::<Col::NextColor>() ^= asq;
+            let asq = self.pawn_push::<Col>(BitBoard(mv.to_sq()));
+            *self.get_bitboard_mut(Pawn) ^= asq;
+            *self.pieces_col_mut::<Col>() ^= asq;
             // newpos.populate_sight();
-        } else if mv.is_capture() {
-            let cpt = self.piece_on_square(mv.to_sq().trailing_zeros() as usize);
-            *newpos.get_bitboard_mut(cpt) ^= BitBoard(mv.to_sq());
-            *newpos.pieces_col_mut::<Col::NextColor>() ^= BitBoard(mv.to_sq());
         }
 
         if mv.is_promo() {
-            *newpos.get_bitboard_mut(mv.promo_type()) |= BitBoard(mv.to_sq());
-            *newpos.get_bitboard_mut(Pawn) ^= BitBoard(mv.to_sq());
+            *self.get_bitboard_mut(mv.promo_type()) |= BitBoard(mv.to_sq());
+            *self.get_bitboard_mut(Pawn) ^= BitBoard(mv.to_sq());
             // newpos.populate_sight();
         }
 
         if mv.flag() == MoveFlag::Castle {
             if mv.to_sq() & 0x0F0F0F0F0F0F0F0F != 0 {
-                *newpos.get_bitboard_mut(Rook) ^= BitBoard((mv.to_sq() >> 1) | (mv.to_sq() << 1));
+                *self.get_bitboard_mut(Rook) ^= BitBoard((mv.to_sq() >> 1) | (mv.to_sq() << 1));
             } else {
-                *newpos.get_bitboard_mut(Rook) ^= BitBoard((mv.to_sq() << 2) | (mv.to_sq() >> 1));
+                *self.get_bitboard_mut(Rook) ^= BitBoard((mv.to_sq() << 2) | (mv.to_sq() >> 1));
             }
             // newpos.populate_sight();
         }
-
-        newpos
     }
 
-    pub fn with_null_move(&self) -> Position<Col::NextColor> {
+    pub fn with_opp_color(&self) -> Position<Col::NextColor> {
         Position {
-                white_pieces: self.white_pieces,
-                black_pieces: self.black_pieces,
-                piece_boards: self.piece_boards,
-                can_see: self.can_see,
-                en_passant: BitBoard(0),
-                castle_rights: self.castle_rights,
-                hmc: self.hmc + 1,
-                checkmask: BitBoard(0xFFFFFFFFFFFFFFFF),
-                zst493: PhantomData,
+            white_pieces: self.white_pieces,
+            black_pieces: self.black_pieces,
+            piece_boards: self.piece_boards,
+            can_see: self.can_see,
+            en_passant: self.en_passant,
+            castle_rights: self.castle_rights,
+            hmc: self.hmc,
+            checkmask: self.checkmask,
+            zst493: PhantomData,
         }
     }
 
@@ -608,8 +653,8 @@ impl<Col: PosColor> Position<Col> {
         get_xray_extent_blockers::<REV>(ray, self.pieces())
     }
 
-    pub fn pawn_push(&self, sq: BitBoard) -> BitBoard {
-        if Col::is_white() { sq << 8 } else { sq >> 8 }
+    pub fn pawn_push<C: PosColor>(&self, sq: BitBoard) -> BitBoard {
+        if C::is_white() { sq << 8 } else { sq >> 8 }
     }
 
     pub fn pawn_double_push(&self, sq: BitBoard) -> BitBoard {

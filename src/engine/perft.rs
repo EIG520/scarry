@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use crate::board::position::Board;
 
 impl Board {
@@ -6,13 +8,15 @@ impl Board {
             return 1;
         }
 
+        let t = Instant::now();
+
         let mut cnt = 0;
         let mut mvlist = Vec::with_capacity(30);
         self.gen_moves(&mut mvlist);
 
-        // if depth == 1 && !ROOT {
-        //     return mvlist.len() as u128;
-        // }
+        if depth == 1 && !ROOT {
+            return mvlist.len() as u128;
+        }
 
         for mv in mvlist {
             if ROOT {
@@ -32,7 +36,7 @@ impl Board {
         }
 
         if ROOT {
-            println!("total: {cnt}");
+            println!("total: {cnt} ({:?})", t.elapsed());
         }
 
         cnt

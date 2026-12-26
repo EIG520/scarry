@@ -90,7 +90,7 @@ impl<Col: PosColor> Position<Col> {
 
         bitloop!(pawns {
             let sq = pawns.blsi().trailing_zeros();
-            let bbmoves = self.pawn_push(BitBoard(1 << sq)) & !self.pieces() & movemask;
+            let bbmoves = self.pawn_push::<Col>(BitBoard(1 << sq)) & !self.pieces() & movemask;
             let bbdoubles = self.pawn_double_push(BitBoard(1 << sq)) & !self.pieces() & movemask;
             let bbpromos = bbmoves & BitBoard(0xFF000000000000FF);
             let bbnonpromos = bbmoves & BitBoard(0x00FFFFFFFFFFFF00);

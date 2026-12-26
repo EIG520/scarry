@@ -7,9 +7,10 @@ pub struct UCIHandler {
 
 impl UCIHandler {
     pub fn handle_loop(&mut self) {
-        let mut inp = String::new();
+        let mut inp;
 
         loop {
+            inp = String::new();
             let _ = std::io::stdin().read_line(&mut inp);
             let mut sep_inp = inp.split_whitespace();
 
