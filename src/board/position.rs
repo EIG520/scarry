@@ -70,9 +70,7 @@ impl Board {
 
 impl Default for Board {
     fn default() -> Self {
-        let mut s = Self { positions: vec![AnyPosition::White(Position::<White>::default())] };
-        s.positions.reserve(30);
-        s
+        Self { positions: vec![AnyPosition::White(Position::<White>::default())] }
     }
 }
 
@@ -133,7 +131,7 @@ impl PosColor for Black {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 pub enum AnyPosition {
     White(Position<White>),
     Black(Position<Black>),
@@ -168,7 +166,7 @@ impl AnyPosition {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 pub struct Position<Col: PosColor> {
     white_pieces: BitBoard,
     black_pieces: BitBoard,
