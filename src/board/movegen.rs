@@ -118,9 +118,14 @@ impl<Col: PosColor> Position<Col> {
         let pieces = self.get_bitboard(Knight) & self.pieces_col::<Col>() & piecemask;
         bitloop!(pieces {
             let sq = pieces.blsi().trailing_zeros();
-            let bbmoves = self.get_sight(sq as usize) & !self.pieces_col::<Col>() & movemask;
+            let fmovebb = self.get_sight(sq as usize) & !self.pieces_col::<Col>() & movemask;
+            let bbmoves = fmovebb & self.pieces_col::<Col::NextColor>();
             bitloop!(bbmoves {
-                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, norm_flag(BitBoard(bbmoves.blsi()) & self.pieces_col::<Col::NextColor>())))
+                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, MoveFlag::Capture))
+            });
+            let bbmoves = fmovebb & !self.pieces_col::<Col::NextColor>();
+            bitloop!(bbmoves {
+                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, MoveFlag::Normal))
             });
         });
     }
@@ -129,9 +134,14 @@ impl<Col: PosColor> Position<Col> {
         let pieces = (self.get_bitboard(Bishop) | self.get_bitboard(Queen)) & self.pieces_col::<Col>() & piecemask;
         bitloop!(pieces {
             let sq = pieces.blsi().trailing_zeros();
-            let bbmoves = self.get_sight(sq as usize) & !self.pieces_col::<Col>() & BitBoard(BRAYS_FULL[sq as usize]) & movemask;
+            let fmovebb = self.get_sight(sq as usize) & !self.pieces_col::<Col>() & BitBoard(BRAYS_FULL[sq as usize]) & movemask;
+            let bbmoves = fmovebb & self.pieces_col::<Col::NextColor>();
             bitloop!(bbmoves {
-                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, norm_flag(BitBoard(bbmoves.blsi()) & self.pieces_col::<Col::NextColor>())));
+                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, MoveFlag::Capture));
+            });
+            let bbmoves = fmovebb & !self.pieces_col::<Col::NextColor>();
+            bitloop!(bbmoves {
+                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, MoveFlag::Normal));
             });
         });
     }
@@ -140,18 +150,28 @@ impl<Col: PosColor> Position<Col> {
         let pieces = (self.get_bitboard(Rook) | self.get_bitboard(Queen)) & self.pieces_col::<Col>() & piecemask;
         bitloop!(pieces {
             let sq = pieces.blsi().trailing_zeros();
-            let bbmoves = self.get_sight(sq as usize) & !self.pieces_col::<Col>() & BitBoard(RRAYS_FULL[sq as usize]) & movemask;
+            let fmovebb = self.get_sight(sq as usize) & !self.pieces_col::<Col>() & BitBoard(RRAYS_FULL[sq as usize]) & movemask;
+            let bbmoves = fmovebb & self.pieces_col::<Col::NextColor>();
             bitloop!(bbmoves {
-                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, norm_flag(BitBoard(bbmoves.blsi()) & self.pieces_col::<Col::NextColor>())));
+                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, MoveFlag::Capture));
+            });
+            let bbmoves = fmovebb & !self.pieces_col::<Col::NextColor>();
+            bitloop!(bbmoves {
+                movelist.push(Move::new(sq as u16, bbmoves.blsi().trailing_zeros() as u16, MoveFlag::Normal));
             });
         });
     }
 
     fn gen_king_moves(&self, movelist: &mut Vec<Move>, attacked: BitBoard) {
         let sq = (self.get_bitboard(King) & self.pieces_col::<Col>()).0.trailing_zeros();
-        let bbmoves = BitBoard(KINGMOVES[sq as usize]) & !attacked & !self.pieces_col::<Col>();
+        let fmovebb = BitBoard(KINGMOVES[sq as usize]) & !attacked & !self.pieces_col::<Col>();
+        let bbmoves = fmovebb & self.pieces_col::<Col::NextColor>();
         bitloop!(bbmoves {
-            movelist.push(Move::new(sq as u16, bbmoves.trailing_zeros() as u16, norm_flag(BitBoard(bbmoves.blsi()) & self.pieces_col::<Col::NextColor>())))
+            movelist.push(Move::new(sq as u16, bbmoves.trailing_zeros() as u16, MoveFlag::Capture));
+        });
+        let bbmoves = fmovebb & !self.pieces_col::<Col::NextColor>();
+        bitloop!(bbmoves {
+            movelist.push(Move::new(sq as u16, bbmoves.trailing_zeros() as u16, MoveFlag::Normal));
         });
     }
 
@@ -175,8 +195,4 @@ impl<Col: PosColor> Position<Col> {
             movelist.push(Move::new(sq as u16, 57, MoveFlag::Castle));
         }
     }
-}
-
-fn norm_flag(bb: BitBoard) -> MoveFlag {
-    unsafe { core::mem::transmute((bb.0.unbounded_shr(bb.0.trailing_zeros())) as u8) }
 }
