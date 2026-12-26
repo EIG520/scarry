@@ -220,31 +220,11 @@ impl<Col: PosColor> Position<Col> {
         // TODO: use mailboxes
         let pt = self.piece_on_square(mv.from_sq().trailing_zeros() as usize);
 
-        if mv.flag() == MoveFlag::PawnDoublePush {
-            self.en_passant = self.pawn_push::<Col::NextColor>(BitBoard(mv.from_sq()));
-        }
-
-        if self.get_bitboard(Pawn).0 & mv.from_sq() > 0 || mv.is_capture() {
-            self.hmc = 0;
-        }
-
-        if self.get_bitboard(King).0 & mv.from_sq() > 0 {
-            self.clear_opp_kingside_castle_rights();
-            self.clear_opp_queenside_castle_rights();
-        }
-
-        if self.queenside_rook_start().0 & mv.from_sq() > 0 {
-            self.clear_opp_queenside_castle_rights();
-        }
-
-        if self.kingside_rook_start().0 & mv.from_sq() > 0 {
-            self.clear_opp_kingside_castle_rights();
-        }
-
         if mv.is_capture() && mv.flag() != MoveFlag::EnPassant {
             let cpt = self.piece_on_square(mv.to_sq().trailing_zeros() as usize);
             *self.get_bitboard_mut(cpt) ^= BitBoard(mv.to_sq());
             *self.pieces_col_mut::<Col>() ^= BitBoard(mv.to_sq());
+            self.hmc = 0;
         }
 
         *self.get_bitboard_mut(pt) ^= BitBoard(mv.to_sq() | mv.from_sq());
@@ -260,20 +240,35 @@ impl<Col: PosColor> Position<Col> {
                 } else {
                     self.populate_black_pawn_sight(mv.to_sq())
                 }
+                self.hmc = 0;
             }
             Knight => {
                 self.can_see[mv.to_sq().trailing_zeros() as usize] =
                     BitBoard(KMOVES[mv.to_sq().trailing_zeros() as usize])
             }
             Bishop => self.populate_bishop_sight_noclear::<Col::NextColor>(mv.to_sq()),
-            Rook => self.populate_rook_sight_noclear::<Col::NextColor>(mv.to_sq()),
+            Rook => {
+                self.populate_rook_sight_noclear::<Col::NextColor>(mv.to_sq());
+            
+                if self.queenside_rook_start().0 & mv.from_sq() > 0 {
+                    self.clear_opp_queenside_castle_rights();
+                }
+
+                if self.kingside_rook_start().0 & mv.from_sq() > 0 {
+                    self.clear_opp_kingside_castle_rights();
+                }
+            },
             Queen => {
                 self.populate_bishop_sight_noclear::<Col::NextColor>(mv.to_sq());
                 self.populate_rook_sight_noclear::<Col::NextColor>(mv.to_sq())
             }
             King => {
                 self.can_see[mv.to_sq().trailing_zeros() as usize] =
-                    BitBoard(KINGMOVES[mv.to_sq().trailing_zeros() as usize])
+                    BitBoard(KINGMOVES[mv.to_sq().trailing_zeros() as usize]);
+
+                self.clear_opp_kingside_castle_rights();
+                self.clear_opp_queenside_castle_rights();
+
             }
             PieceType::None => {
                 todo!()
@@ -289,27 +284,30 @@ impl<Col: PosColor> Position<Col> {
         // println!("{}", self.pieces());
 
         // println!("{}", self.get_bitboard(Pawn));
-
-        if mv.flag() == MoveFlag::EnPassant {
-            let asq = self.pawn_push::<Col>(BitBoard(mv.to_sq()));
-            *self.get_bitboard_mut(Pawn) ^= asq;
-            *self.pieces_col_mut::<Col>() ^= asq;
-            self.populate_sight();
-        }
-
-        if mv.is_promo() {
-            *self.get_bitboard_mut(mv.promo_type()) |= BitBoard(mv.to_sq());
-            *self.get_bitboard_mut(Pawn) ^= BitBoard(mv.to_sq());
-            self.populate_sight();
-        }
-
-        if mv.flag() == MoveFlag::Castle {
-            if mv.to_sq() & 0x0F0F0F0F0F0F0F0F != 0 {
-                *self.get_bitboard_mut(Rook) ^= BitBoard((mv.to_sq() >> 1) | (mv.to_sq() << 1));
-            } else {
-                *self.get_bitboard_mut(Rook) ^= BitBoard((mv.to_sq() << 2) | (mv.to_sq() >> 1));
+        match mv.flag() {
+            MoveFlag::PawnDoublePush => {
+                self.en_passant = self.pawn_push::<Col::NextColor>(BitBoard(mv.from_sq()))
             }
-            self.populate_sight();
+            MoveFlag::EnPassant => {
+                let asq = self.pawn_push::<Col>(BitBoard(mv.to_sq()));
+                *self.get_bitboard_mut(Pawn) ^= asq;
+                *self.pieces_col_mut::<Col>() ^= asq;
+                self.populate_sight();
+            }
+            p if p.is_promo() => {
+                *self.get_bitboard_mut(mv.promo_type()) |= BitBoard(mv.to_sq());
+                *self.get_bitboard_mut(Pawn) ^= BitBoard(mv.to_sq());
+                self.populate_sight();
+            }
+            MoveFlag::Castle => {
+                if mv.to_sq() & 0x0F0F0F0F0F0F0F0F != 0 {
+                    *self.get_bitboard_mut(Rook) ^= BitBoard((mv.to_sq() >> 1) | (mv.to_sq() << 1));
+                } else {
+                    *self.get_bitboard_mut(Rook) ^= BitBoard((mv.to_sq() << 2) | (mv.to_sq() >> 1));
+                }
+                self.populate_sight();
+            }
+            _ => {}
         }
     }
 

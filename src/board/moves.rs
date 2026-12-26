@@ -129,6 +129,16 @@ impl Move {
     }
 }
 
+impl MoveFlag {
+    pub fn is_promo(&self) -> bool {
+        (*self as u8) & 3 > 1
+    }
+
+    pub fn is_capture(&self) -> bool {
+        (*self as u8) & 1 == 1
+    }
+}
+
 impl Debug for Move {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{} -> {} ({:?})", self.from_sq().trailing_zeros(), self.to_sq().trailing_zeros(), self.flag())
