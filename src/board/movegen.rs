@@ -178,22 +178,21 @@ impl<Col: PosColor> Position<Col> {
     }
 
     fn gen_castles(&self, movelist: &mut Vec<Move>, attacked: BitBoard) {
-        let covered = attacked | self.pieces();
         let sq = (self.get_bitboard(King) & self.pieces_col::<Col>()).0.trailing_zeros();
 
-        if Col::is_white() && self.castle_rights()[0] && covered.0 & 0b111000 == 0 {
+        if Col::is_white() && self.castle_rights()[0] && attacked.0 & 0b111000 == 0 && self.pieces().0 & 0b01110000 == 0 {
             movelist.push(Move::new(sq as u16, 5, MoveFlag::Castle));
         }
 
-        if Col::is_white() && self.castle_rights()[1] && covered.0 & 0b1110 == 0 {
+        if Col::is_white() && self.castle_rights()[1] && attacked.0 & 0b1110 == 0 && self.pieces().0 & 0b0110 == 0 {
             movelist.push(Move::new(sq as u16, 1, MoveFlag::Castle));
         }
 
-        if !Col::is_white() && self.castle_rights()[2] && covered.0 & 0x3800000000000000 == 0 {
+        if !Col::is_white() && self.castle_rights()[2] && attacked.0 & 0x3800000000000000 == 0 && self.pieces().0 & 0x7000000000000000 == 0 {
             movelist.push(Move::new(sq as u16, 61, MoveFlag::Castle));
         }
 
-        if !Col::is_white() && self.castle_rights()[3] && covered.0 & 0x0E00000000000000 == 0 {
+        if !Col::is_white() && self.castle_rights()[3] && attacked.0 & 0x0E00000000000000 == 0 && self.pieces().0 & 0x0600000000000000 == 0 {
             movelist.push(Move::new(sq as u16, 57, MoveFlag::Castle));
         }
     }

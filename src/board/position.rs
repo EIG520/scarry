@@ -229,6 +229,14 @@ impl<Col: PosColor> Position<Col> {
             *self.get_bitboard_mut(cpt) ^= BitBoard(mv.to_sq());
             *self.pieces_col_mut::<Col>() ^= BitBoard(mv.to_sq());
             self.hmc = 0;
+
+            if self.queenside_rook_start::<Col>().0 & mv.to_sq() > 0 {
+                self.clear_queenside_castle_rights::<Col>();
+            }
+
+            if self.kingside_rook_start::<Col>().0 & mv.to_sq() > 0 {
+                self.clear_kingside_castle_rights::<Col>();
+            }
         }
 
         *self.get_bitboard_mut(pt) ^= BitBoard(mv.to_sq() | mv.from_sq());
@@ -254,12 +262,12 @@ impl<Col: PosColor> Position<Col> {
             Rook => {
                 self.populate_rook_sight_noclear::<Col::NextColor>(mv.to_sq());
 
-                if self.queenside_rook_start().0 & mv.from_sq() > 0 {
-                    self.clear_opp_queenside_castle_rights();
+                if self.queenside_rook_start::<Col::NextColor>().0 & mv.from_sq() > 0 {
+                    self.clear_queenside_castle_rights::<Col::NextColor>();
                 }
 
-                if self.kingside_rook_start().0 & mv.from_sq() > 0 {
-                    self.clear_opp_kingside_castle_rights();
+                if self.kingside_rook_start::<Col::NextColor>().0 & mv.from_sq() > 0 {
+                    self.clear_kingside_castle_rights::<Col::NextColor>();
                 }
             }
             Queen => {
@@ -269,9 +277,9 @@ impl<Col: PosColor> Position<Col> {
             King => {
                 self.can_see[mv.to_sq().trailing_zeros() as usize] =
                     BitBoard(KINGMOVES[mv.to_sq().trailing_zeros() as usize]);
-
-                self.clear_opp_kingside_castle_rights();
-                self.clear_opp_queenside_castle_rights();
+                
+                self.clear_kingside_castle_rights::<Col::NextColor>();
+                self.clear_queenside_castle_rights::<Col::NextColor>();
             }
             PieceType::None => {
                 todo!()
@@ -731,28 +739,28 @@ impl<Col: PosColor> Position<Col> {
         PieceType::None
     }
 
-    pub fn clear_opp_queenside_castle_rights(&mut self) {
-        if Col::is_white() {
-            self.castle_rights[2] = false;
-        } else {
+    pub fn clear_queenside_castle_rights<C: PosColor>(&mut self) {
+        if C::is_white() {
             self.castle_rights[0] = false;
-        }
-    }
-
-    pub fn clear_opp_kingside_castle_rights(&mut self) {
-        if Col::is_white() {
-            self.castle_rights[3] = false;
         } else {
-            self.castle_rights[1] = false;
+            self.castle_rights[2] = false;
         }
     }
 
-    pub fn queenside_rook_start(&self) -> BitBoard {
-        if Col::is_white() { BitBoard(0x80) } else { BitBoard(0x8000000000000000) }
+    pub fn clear_kingside_castle_rights<C: PosColor>(&mut self) {
+        if C::is_white() {
+            self.castle_rights[1] = false;
+        } else {
+            self.castle_rights[3] = false;
+        }
     }
 
-    pub fn kingside_rook_start(&self) -> BitBoard {
-        if Col::is_white() { BitBoard(1) } else { BitBoard(0x0100000000000000) }
+    pub fn queenside_rook_start<C: PosColor>(&self) -> BitBoard {
+        if C::is_white() { BitBoard(0x80) } else { BitBoard(0x8000000000000000) }
+    }
+
+    pub fn kingside_rook_start<C: PosColor>(&self) -> BitBoard {
+        if C::is_white() { BitBoard(1) } else { BitBoard(0x0100000000000000) }
     }
 }
 
