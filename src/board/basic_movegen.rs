@@ -1,4 +1,4 @@
-use crate::board::position::{BitBoard, PosColor};
+use crate::board::{bitboard::BitBoard, position::PosColor};
 
 pub const KMOVES: [u64; 64] = knight_moves_lookup();
 pub const KINGMOVES: [u64; 64] = king_moves_lookup();

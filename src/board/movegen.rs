@@ -7,9 +7,9 @@ use crate::{
             BRAYS_FULL, KINGMOVES, RRAYS, RRAYS_FULL, double_push_mask, guessed_possible_pawn_attacks, pawn_attacks,
             pawn_push_mask, promo_froms,
         },
+        bitboard::BitBoard,
         moves::{Move, MoveFlag},
         position::{
-            BitBoard,
             PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
             PosColor, Position, get_ray_extent_blockers,
         },
@@ -180,7 +180,8 @@ impl<Col: PosColor> Position<Col> {
     fn gen_castles(&self, movelist: &mut Vec<Move>, attacked: BitBoard) {
         let sq = (self.get_bitboard(King) & self.pieces_col::<Col>()).0.trailing_zeros();
 
-        if Col::is_white() && self.castle_rights()[0] && attacked.0 & 0b111000 == 0 && self.pieces().0 & 0b01110000 == 0 {
+        if Col::is_white() && self.castle_rights()[0] && attacked.0 & 0b111000 == 0 && self.pieces().0 & 0b01110000 == 0
+        {
             movelist.push(Move::new(sq as u16, 5, MoveFlag::Castle));
         }
 
@@ -188,11 +189,19 @@ impl<Col: PosColor> Position<Col> {
             movelist.push(Move::new(sq as u16, 1, MoveFlag::Castle));
         }
 
-        if !Col::is_white() && self.castle_rights()[2] && attacked.0 & 0x3800000000000000 == 0 && self.pieces().0 & 0x7000000000000000 == 0 {
+        if !Col::is_white()
+            && self.castle_rights()[2]
+            && attacked.0 & 0x3800000000000000 == 0
+            && self.pieces().0 & 0x7000000000000000 == 0
+        {
             movelist.push(Move::new(sq as u16, 61, MoveFlag::Castle));
         }
 
-        if !Col::is_white() && self.castle_rights()[3] && attacked.0 & 0x0E00000000000000 == 0 && self.pieces().0 & 0x0600000000000000 == 0 {
+        if !Col::is_white()
+            && self.castle_rights()[3]
+            && attacked.0 & 0x0E00000000000000 == 0
+            && self.pieces().0 & 0x0600000000000000 == 0
+        {
             movelist.push(Move::new(sq as u16, 57, MoveFlag::Castle));
         }
     }

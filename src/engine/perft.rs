@@ -8,15 +8,15 @@ impl Board {
             return 1;
         }
 
-        let t = Instant::now();
+        let t = if ROOT { Some(Instant::now()) } else { None };
 
         let mut cnt = 0;
         let mut mvlist = Vec::with_capacity(30);
         self.gen_moves(&mut mvlist);
 
-        if depth == 1 && !ROOT {
-            return mvlist.len() as u128;
-        }
+        // if depth == 1 && !ROOT {
+        //     return mvlist.len() as u128;
+        // }
 
         for mv in mvlist {
             if ROOT {
@@ -36,7 +36,11 @@ impl Board {
         }
 
         if ROOT {
-            println!("total: {cnt} ({:?}; {:?} n/s)", t.elapsed(), cnt as f32 / t.elapsed().as_secs_f32());
+            println!(
+                "total: {cnt} ({:?}; {:?} n/s)",
+                t.unwrap().elapsed(),
+                cnt as f32 / t.unwrap().elapsed().as_secs_f32()
+            );
         }
 
         cnt

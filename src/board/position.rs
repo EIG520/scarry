@@ -5,12 +5,12 @@ use std::{
 };
 
 use bitintr::Blsi;
-use derive_more::{BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign, Eq, Not, Shl, Shr};
 
 use crate::board::{
     basic_movegen::{
         BRAYS, KINGMOVES, KMOVES, REVERSE_BLSMSK_BLSR_REVERSE, REVERSE_BLSMSK_REVERSE, RRAYS, pawn_attacks,
     },
+    bitboard::BitBoard,
     moves::{Move, MoveFlag},
     position::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
 };
@@ -73,9 +73,6 @@ impl Default for Board {
         Self { positions: vec![AnyPosition::White(Position::<White>::default())] }
     }
 }
-
-#[derive(Clone, Copy, BitAnd, BitOr, BitXor, Not, BitOrAssign, BitAndAssign, Shl, Shr, PartialEq, Eq, BitXorAssign)]
-pub struct BitBoard(pub u64);
 
 #[macro_export]
 macro_rules! bitloop {
@@ -275,7 +272,7 @@ impl<Col: PosColor> Position<Col> {
             King => {
                 self.can_see[mv.to_sq().trailing_zeros() as usize] =
                     BitBoard(KINGMOVES[mv.to_sq().trailing_zeros() as usize]);
-                
+
                 self.clear_kingside_castle_rights::<Col::NextColor>();
                 self.clear_queenside_castle_rights::<Col::NextColor>();
             }
