@@ -15,7 +15,6 @@ use crate::{
 
 impl<Col: PosColor> Position<Col> {
     pub fn gen_moves(&mut self, movelist: &mut Vec<Move>) {
-        self.populate_sight();
         self.refresh_checkmask();
         let rpinmask = self.rect_pinmask();
         let dpinmask = self.diag_pinmask();

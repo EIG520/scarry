@@ -253,33 +253,33 @@ impl<Col: PosColor> Position<Col> {
 
 
         // Incremental attack table updates
-        // newpos.clear_sight(mv.to_sq());
+        self.clear_sight(mv.to_sq());
 
-        // match pt {
-        //     Pawn => { if Col::is_white() {
-        //         newpos.populate_white_pawn_sight(mv.to_sq())
-        //     } else {
-        //         newpos.populate_black_pawn_sight(mv.to_sq())
-        //     }}
-        //     Knight => { newpos.can_see[mv.to_sq().trailing_zeros() as usize] = BitBoard(KMOVES[mv.to_sq().trailing_zeros() as usize]) }
-        //     Bishop => { newpos.populate_bishop_sight_noclear::<Col>(mv.to_sq()) }
-        //     Rook => { newpos.populate_rook_sight_noclear::<Col>(mv.to_sq()) }
-        //     Queen => {
-        //         newpos.populate_bishop_sight_noclear::<Col>(mv.to_sq());
-        //         newpos.populate_rook_sight_noclear::<Col>(mv.to_sq())
-        //     }
-        //     King => { newpos.can_see[mv.to_sq().trailing_zeros() as usize] = BitBoard(KINGMOVES[mv.to_sq().trailing_zeros() as usize]) }
-        //     PieceType::None => { todo!() }
-        // }
+        match pt {
+            Pawn => { if !Col::is_white() {
+                self.populate_white_pawn_sight(mv.to_sq())
+            } else {
+                self.populate_black_pawn_sight(mv.to_sq())
+            }}
+            Knight => { self.can_see[mv.to_sq().trailing_zeros() as usize] = BitBoard(KMOVES[mv.to_sq().trailing_zeros() as usize]) }
+            Bishop => { self.populate_bishop_sight_noclear::<Col::NextColor>(mv.to_sq()) }
+            Rook => { self.populate_rook_sight_noclear::<Col::NextColor>(mv.to_sq()) }
+            Queen => {
+                self.populate_bishop_sight_noclear::<Col::NextColor>(mv.to_sq());
+                self.populate_rook_sight_noclear::<Col::NextColor>(mv.to_sq())
+            }
+            King => { self.can_see[mv.to_sq().trailing_zeros() as usize] = BitBoard(KINGMOVES[mv.to_sq().trailing_zeros() as usize]) }
+            PieceType::None => { todo!() }
+        }
 
-        // newpos.update_diag_seen_sight::<Col>(mv.to_sq());
-        // newpos.update_diag_seen_sight::<Col::NextColor>(mv.to_sq());
-        // newpos.update_diag_seen_sight::<Col>(mv.from_sq());
-        // newpos.update_diag_seen_sight::<Col::NextColor>(mv.from_sq());
-        // newpos.update_rect_seen_sight::<Col>(mv.to_sq());
-        // newpos.update_rect_seen_sight::<Col::NextColor>(mv.to_sq());
-        // newpos.update_rect_seen_sight::<Col>(mv.from_sq());
-        // newpos.update_rect_seen_sight::<Col::NextColor>(mv.from_sq());
+        self.update_diag_seen_sight::<Col>(mv.to_sq());
+        self.update_diag_seen_sight::<Col::NextColor>(mv.to_sq());
+        self.update_diag_seen_sight::<Col>(mv.from_sq());
+        self.update_diag_seen_sight::<Col::NextColor>(mv.from_sq());
+        self.update_rect_seen_sight::<Col>(mv.to_sq());
+        self.update_rect_seen_sight::<Col::NextColor>(mv.to_sq());
+        self.update_rect_seen_sight::<Col>(mv.from_sq());
+        self.update_rect_seen_sight::<Col::NextColor>(mv.from_sq());
 
 
 
@@ -292,13 +292,13 @@ impl<Col: PosColor> Position<Col> {
             let asq = self.pawn_push::<Col>(BitBoard(mv.to_sq()));
             *self.get_bitboard_mut(Pawn) ^= asq;
             *self.pieces_col_mut::<Col>() ^= asq;
-            // newpos.populate_sight();
+            self.populate_sight();
         }
 
         if mv.is_promo() {
             *self.get_bitboard_mut(mv.promo_type()) |= BitBoard(mv.to_sq());
             *self.get_bitboard_mut(Pawn) ^= BitBoard(mv.to_sq());
-            // newpos.populate_sight();
+            self.populate_sight();
         }
 
         if mv.flag() == MoveFlag::Castle {
@@ -307,7 +307,7 @@ impl<Col: PosColor> Position<Col> {
             } else {
                 *self.get_bitboard_mut(Rook) ^= BitBoard((mv.to_sq() << 2) | (mv.to_sq() >> 1));
             }
-            // newpos.populate_sight();
+            self.populate_sight();
         }
     }
 
@@ -396,73 +396,82 @@ impl<Col: PosColor> Position<Col> {
         // Split pawns by color cause im evil
         let bb = self.get_bitboard(Pawn) & self.white_pieces;
         bitloop!(bb {
+            let k = self.can_see[bb.blsi().trailing_zeros() as usize];
             self.populate_white_pawn_sight(bb.blsi());
+            assert_eq!(k, self.can_see[bb.blsi().trailing_zeros() as usize]);
         });
 
         let bb = self.get_bitboard(Pawn) & self.black_pieces;
         bitloop!(bb {
+            let k = self.can_see[bb.blsi().trailing_zeros() as usize];
             self.populate_black_pawn_sight(bb.blsi());
+            assert_eq!(k, self.can_see[bb.blsi().trailing_zeros() as usize]);
         });
 
         let bb = self.get_bitboard(Knight);
         bitloop!(bb {
+            let k = self.can_see[bb.blsi().trailing_zeros() as usize];
             let idx = bb.trailing_zeros() as usize;
             self.can_see[idx] = BitBoard(KMOVES[idx]);
+            assert_eq!(k, self.can_see[bb.blsi().trailing_zeros() as usize]);
         });
 
         let bb = self.get_bitboard_col::<Col>(Bishop);
         bitloop!(bb {
             let k = self.can_see[bb.blsi().trailing_zeros() as usize];
-
             self.clear_sight(bb.blsi());
             self.populate_bishop_sight_noclear::<Col>(bb.blsi());
-
-            // println!("NBATCH:");
-            // println!("{k}");
-            // println!("{}", self.can_see[bb.blsi().trailing_zeros() as usize]);
-            // println!("{}", self.pieces());
-            if k.0 != 0 {
-                debug_assert_eq!(k, self.can_see[bb.blsi().trailing_zeros() as usize]);
-            }
-            
+            assert_eq!(k, self.can_see[bb.blsi().trailing_zeros() as usize]);
         });
 
         let bb = self.get_bitboard_col::<Col::NextColor>(Bishop);
         bitloop!(bb {
+            let k = self.can_see[bb.blsi().trailing_zeros() as usize];
             self.clear_sight(bb.blsi());
             self.populate_bishop_sight_noclear::<Col::NextColor>(bb.blsi());
+            assert_eq!(k, self.can_see[bb.blsi().trailing_zeros() as usize]);
         });
 
         let bb = self.get_bitboard_col::<Col>(Rook);
         bitloop!(bb {
+            let k = self.can_see[bb.blsi().trailing_zeros() as usize];
             self.clear_sight(bb.blsi());
             self.populate_rook_sight_noclear::<Col>(bb.blsi());
+            assert_eq!(k, self.can_see[bb.blsi().trailing_zeros() as usize]);
         });
 
         let bb = self.get_bitboard_col::<Col::NextColor>(Rook);
         bitloop!(bb {
+            let k = self.can_see[bb.blsi().trailing_zeros() as usize];
             self.clear_sight(bb.blsi());
             self.populate_rook_sight_noclear::<Col::NextColor>(bb.blsi());
+            assert_eq!(k, self.can_see[bb.blsi().trailing_zeros() as usize]);
         });
 
         let bb = self.get_bitboard_col::<Col>(Queen);
         bitloop!(bb {
+            let k = self.can_see[bb.blsi().trailing_zeros() as usize];
             self.clear_sight(bb.blsi());
             self.populate_bishop_sight_noclear::<Col>(bb.blsi());
             self.populate_rook_sight_noclear::<Col>(bb.blsi());
+            assert_eq!(k, self.can_see[bb.blsi().trailing_zeros() as usize]);
         });
 
         let bb = self.get_bitboard_col::<Col::NextColor>(Queen);
         bitloop!(bb {
+            let k = self.can_see[bb.blsi().trailing_zeros() as usize];
             self.clear_sight(bb.blsi());
             self.populate_bishop_sight_noclear::<Col::NextColor>(bb.blsi());
             self.populate_rook_sight_noclear::<Col::NextColor>(bb.blsi());
+            assert_eq!(k, self.can_see[bb.blsi().trailing_zeros() as usize]);
         });
 
         let bb = self.get_bitboard(King);
         bitloop!(bb {
+            let k = self.can_see[bb.blsi().trailing_zeros() as usize];
             let idx = bb.trailing_zeros() as usize;
             self.can_see[idx] = BitBoard(KINGMOVES[idx]);
+            assert_eq!(k, self.can_see[bb.blsi().trailing_zeros() as usize]);
         });
     }
 
