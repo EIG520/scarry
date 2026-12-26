@@ -6,6 +6,19 @@ pub const BRAYS: [[u64; 64]; 4] = bishop_rays_lookup();
 pub const RRAYS: [[u64; 64]; 4] = rook_rays_lookup();
 pub const BRAYS_FULL: [u64; 64] = bishop_rays_full();
 pub const RRAYS_FULL: [u64; 64] = rook_rays_full();
+pub const REVERSE: [u8; 256] = reverse();
+
+const fn reverse() -> [u8; 256] {
+    let mut k = [0; 256];
+
+    let mut i = 0;
+    while i < 256 {
+        k[i] = (i as u8).reverse_bits();
+        i += 1;
+    }
+
+    k
+}
 
 const fn knight_moves_lookup() -> [u64; 64] {
     let mut k = [0; 64];
@@ -202,5 +215,5 @@ pub fn pawn_attacks<Col: PosColor>(sq: BitBoard) -> BitBoard {
 }
 
 pub fn reverse_as_u8(x: u64) -> u64 {
-    (x as u8).reverse_bits() as u64
+    REVERSE[x as u8 as usize] as u64
 }
