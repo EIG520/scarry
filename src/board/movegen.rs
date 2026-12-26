@@ -3,7 +3,10 @@ use bitintr::Blsi;
 use crate::{
     bitloop,
     board::{
-        basic_movegen::{BRAYS_FULL, KINGMOVES, RRAYS, RRAYS_FULL, pawn_attacks},
+        basic_movegen::{
+            BRAYS_FULL, KINGMOVES, RRAYS, RRAYS_FULL, double_push_mask, guessed_possible_pawn_attacks, pawn_attacks,
+            pawn_push_mask, promo_froms,
+        },
         moves::{Move, MoveFlag},
         position::{
             BitBoard,
@@ -40,7 +43,10 @@ impl<Col: PosColor> Position<Col> {
     }
 
     fn gen_pawn_attacks(&self, movelist: &mut Vec<Move>, piecemask: BitBoard, movemask: BitBoard) {
-        let pawns = self.get_bitboard(Pawn) & piecemask & self.pieces_col::<Col>();
+        let pawns = self.get_bitboard(Pawn)
+            & piecemask
+            & self.pieces_col::<Col>()
+            & guessed_possible_pawn_attacks::<Col::NextColor>(self.pieces_col::<Col::NextColor>());
 
         bitloop!(pawns {
             let sq = pawns.blsi().trailing_zeros();
@@ -85,32 +91,28 @@ impl<Col: PosColor> Position<Col> {
     }
 
     fn gen_pawn_pushes(&self, movelist: &mut Vec<Move>, piecemask: BitBoard, movemask: BitBoard) {
-        let pawns = self.get_bitboard(Pawn) & self.pieces_col::<Col>() & piecemask;
+        let pawns =
+            self.get_bitboard(Pawn) & self.pieces_col::<Col>() & piecemask & !pawn_push_mask::<Col>(self.pieces());
 
-        bitloop!(pawns {
-            let sq = pawns.blsi().trailing_zeros();
-            let bbmoves = self.pawn_push::<Col>(BitBoard(1 << sq)) & !self.pieces() & movemask;
-            let bbdoubles = self.pawn_double_push(BitBoard(1 << sq)) & !self.pieces() & movemask;
-            let bbpromos = bbmoves & BitBoard(0xFF000000000000FF);
-            let bbnonpromos = bbmoves & BitBoard(0x00FFFFFFFFFFFF00);
+        let regpawns = pawns & !promo_froms::<Col>() & pawn_push_mask::<Col>(movemask);
+        bitloop!(regpawns {
+            let sq = regpawns.trailing_zeros() as u16;
+            movelist.push(Move::new(sq, self.pawn_push_sq::<Col>(sq), MoveFlag::Normal));
+        });
 
-            bitloop!(bbnonpromos {
-                let to = bbnonpromos.trailing_zeros();
-                movelist.push(Move::new(sq as u16, to as u16, MoveFlag::Normal));
-            });
+        let doubpawns = pawns & self.possible_double_pushes() & double_push_mask::<Col>(movemask);
+        bitloop!(doubpawns {
+            let sq = doubpawns.trailing_zeros() as u16;
+            movelist.push(Move::new(sq, self.double_push_sq::<Col>(sq), MoveFlag::PawnDoublePush));
+        });
 
-            bitloop!(bbdoubles {
-                let to = bbdoubles.trailing_zeros();
-                movelist.push(Move::new(sq as u16, to as u16, MoveFlag::PawnDoublePush));
-            });
-
-            bitloop!(bbpromos {
-                let to = bbpromos.trailing_zeros();
-                movelist.push(Move::new(sq as u16, to as u16, MoveFlag::PromoKnight));
-                movelist.push(Move::new(sq as u16, to as u16, MoveFlag::PromoBishop));
-                movelist.push(Move::new(sq as u16, to as u16, MoveFlag::PromoRook));
-                movelist.push(Move::new(sq as u16, to as u16, MoveFlag::PromoQueen));
-            });
+        let promopawns = pawns & promo_froms::<Col>();
+        bitloop!(promopawns {
+            let sq = promopawns.trailing_zeros() as u16;
+            movelist.push(Move::new(sq, self.pawn_push_sq::<Col>(sq), MoveFlag::PromoKnight));
+            movelist.push(Move::new(sq, self.pawn_push_sq::<Col>(sq), MoveFlag::PromoBishop));
+            movelist.push(Move::new(sq, self.pawn_push_sq::<Col>(sq), MoveFlag::PromoRook));
+            movelist.push(Move::new(sq, self.pawn_push_sq::<Col>(sq), MoveFlag::PromoQueen));
         });
     }
 

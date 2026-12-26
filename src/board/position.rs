@@ -8,7 +8,11 @@ use bitintr::Blsi;
 use derive_more::{BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign, Eq, Not, Shl, Shr};
 
 use crate::board::{
-    basic_movegen::{BRAYS, KINGMOVES, KMOVES, REVERSE_BLSMSK_BLSR_REVERSE, REVERSE_BLSMSK_REVERSE, RRAYS, pawn_attacks}, moves::{Move, MoveFlag}, position::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
+    basic_movegen::{
+        BRAYS, KINGMOVES, KMOVES, REVERSE_BLSMSK_BLSR_REVERSE, REVERSE_BLSMSK_REVERSE, RRAYS, pawn_attacks,
+    },
+    moves::{Move, MoveFlag},
+    position::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
 };
 
 #[macro_export]
@@ -249,7 +253,7 @@ impl<Col: PosColor> Position<Col> {
             Bishop => self.populate_bishop_sight_noclear::<Col::NextColor>(mv.to_sq()),
             Rook => {
                 self.populate_rook_sight_noclear::<Col::NextColor>(mv.to_sq());
-            
+
                 if self.queenside_rook_start().0 & mv.from_sq() > 0 {
                     self.clear_opp_queenside_castle_rights();
                 }
@@ -257,7 +261,7 @@ impl<Col: PosColor> Position<Col> {
                 if self.kingside_rook_start().0 & mv.from_sq() > 0 {
                     self.clear_opp_kingside_castle_rights();
                 }
-            },
+            }
             Queen => {
                 self.populate_bishop_sight_noclear::<Col::NextColor>(mv.to_sq());
                 self.populate_rook_sight_noclear::<Col::NextColor>(mv.to_sq())
@@ -268,7 +272,6 @@ impl<Col: PosColor> Position<Col> {
 
                 self.clear_opp_kingside_castle_rights();
                 self.clear_opp_queenside_castle_rights();
-
             }
             PieceType::None => {
                 todo!()
@@ -285,9 +288,7 @@ impl<Col: PosColor> Position<Col> {
 
         // println!("{}", self.get_bitboard(Pawn));
         match mv.flag() {
-            MoveFlag::PawnDoublePush => {
-                self.en_passant = self.pawn_push::<Col::NextColor>(BitBoard(mv.from_sq()))
-            }
+            MoveFlag::PawnDoublePush => self.en_passant = self.pawn_push::<Col::NextColor>(BitBoard(mv.from_sq())),
             MoveFlag::EnPassant => {
                 let asq = self.pawn_push::<Col>(BitBoard(mv.to_sq()));
                 *self.get_bitboard_mut(Pawn) ^= asq;
@@ -518,14 +519,17 @@ impl<Col: PosColor> Position<Col> {
     fn update_diag_sight_dir<C: PosColor, const DIR: usize, const REV: bool, const NREV: bool>(&mut self, idx: usize) {
         let ray = BitBoard(BRAYS[DIR][idx]);
 
-        let b = self.get_ray_extent::<C, REV>(ray)
-            & (self.get_bitboard(Bishop) | self.get_bitboard(Queen));
+        let b = self.get_ray_extent::<C, REV>(ray) & (self.get_bitboard(Bishop) | self.get_bitboard(Queen));
         if b.0 != 0 {
             let idxi = b.0.trailing_zeros() as usize;
 
             let inray = BitBoard(BRAYS[(DIR + 2) % 4][idxi]);
             self.can_see[idxi] &= !inray;
-            self.can_see[idxi] |= if (b & (self.pieces_col::<C>())).0 == 0 { self.get_ray_extent::<C::NextColor, NREV>(inray) } else { self.get_ray_extent::<C, NREV>(inray) }
+            self.can_see[idxi] |= if (b & (self.pieces_col::<C>())).0 == 0 {
+                self.get_ray_extent::<C::NextColor, NREV>(inray)
+            } else {
+                self.get_ray_extent::<C, NREV>(inray)
+            }
         }
     }
 
@@ -542,14 +546,17 @@ impl<Col: PosColor> Position<Col> {
     fn update_rect_sight_dir<C: PosColor, const DIR: usize, const REV: bool, const NREV: bool>(&mut self, idx: usize) {
         let ray = BitBoard(RRAYS[DIR][idx]);
 
-        let b =
-            self.get_ray_extent::<C, REV>(ray) & (self.get_bitboard(Rook) | self.get_bitboard(Queen));
+        let b = self.get_ray_extent::<C, REV>(ray) & (self.get_bitboard(Rook) | self.get_bitboard(Queen));
         if b.0 != 0 {
             let idxi = b.0.trailing_zeros() as usize;
 
             let inray = BitBoard(RRAYS[(DIR + 2) % 4][idxi]);
             self.can_see[idxi] &= !inray;
-            self.can_see[idxi] |= if (b & (self.pieces_col::<C>())).0 == 0 { self.get_ray_extent::<C::NextColor, NREV>(inray) } else { self.get_ray_extent::<C, NREV>(inray) }
+            self.can_see[idxi] |= if (b & (self.pieces_col::<C>())).0 == 0 {
+                self.get_ray_extent::<C::NextColor, NREV>(inray)
+            } else {
+                self.get_ray_extent::<C, NREV>(inray)
+            }
         }
     }
 
@@ -670,11 +677,27 @@ impl<Col: PosColor> Position<Col> {
         if C::is_white() { sq << 8 } else { sq >> 8 }
     }
 
+    pub fn pawn_push_sq<C: PosColor>(&self, sq: u16) -> u16 {
+        if C::is_white() { sq + 8 } else { sq - 8 }
+    }
+
+    pub fn double_push_sq<C: PosColor>(&self, sq: u16) -> u16 {
+        if C::is_white() { sq + 16 } else { sq - 16 }
+    }
+
     pub fn pawn_double_push(&self, sq: BitBoard) -> BitBoard {
         if Col::is_white() {
             (sq << 16) & BitBoard(0xFF000000) & !(self.pieces() << 8)
         } else {
             (sq >> 16) & BitBoard(0xFF00000000) & !(self.pieces() >> 8)
+        }
+    }
+
+    pub fn possible_double_pushes(&self) -> BitBoard {
+        if Col::is_white() {
+            BitBoard(0xFF00) & !(self.pieces() >> 8) & !(self.pieces() >> 16)
+        } else {
+            BitBoard(0xFF000000000000) & !(self.pieces() << 8) & !(self.pieces() << 16)
         }
     }
 

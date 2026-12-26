@@ -26,7 +26,7 @@ const fn reverse_bb() -> [u8; 256] {
 
     let mut i = 0;
     while i < 256 {
-        k[i] =  (blsmsk(blsr((i as u8).reverse_bits() as u64)) as u8).reverse_bits();
+        k[i] = (blsmsk(blsr((i as u8).reverse_bits() as u64)) as u8).reverse_bits();
         i += 1;
     }
 
@@ -233,4 +233,24 @@ pub fn pawn_attacks<Col: PosColor>(sq: BitBoard) -> BitBoard {
     } else {
         (sq >> 7) & BitBoard(0xFEFEFEFEFEFEFEFE) | (sq >> 9) & BitBoard(0x7F7F7F7F7F7F7F7F)
     }
+}
+
+pub fn guessed_possible_pawn_attacks<Col: PosColor>(bb: BitBoard) -> BitBoard {
+    if Col::is_white() {
+        BitBoard((bb.0 << 7) | (bb.0 << 9))
+    } else {
+        BitBoard((bb.0 >> 7) | (bb.0 >> 9))
+    }
+}
+
+pub fn pawn_push_mask<Col: PosColor>(bb: BitBoard) -> BitBoard {
+    if Col::is_white() { BitBoard(bb.0 >> 8) } else { BitBoard(bb.0 << 8) }
+}
+
+pub fn double_push_mask<Col: PosColor>(bb: BitBoard) -> BitBoard {
+    if Col::is_white() { BitBoard(bb.0 >> 16) } else { BitBoard(bb.0 << 16) }
+}
+
+pub fn promo_froms<Col: PosColor>() -> BitBoard {
+    if Col::is_white() { BitBoard(0x00FF000000000000) } else { BitBoard(0xFF00) }
 }

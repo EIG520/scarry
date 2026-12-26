@@ -37,30 +37,37 @@ pub enum MoveFlag {
 }
 
 impl Move {
+    #[inline(always)]
     pub fn from_sq(&self) -> u64 {
         1 << (self.data & 0b111111)
     }
 
+    #[inline(always)]
     pub fn to_sq(&self) -> u64 {
         1 << ((self.data >> 6) & 0b111111)
     }
 
+    #[inline(always)]
     pub fn flag(&self) -> MoveFlag {
         unsafe { core::mem::transmute((self.data >> 12) as u8) }
     }
 
+    #[inline(always)]
     pub fn new(from: u16, to: u16, flag: MoveFlag) -> Self {
         Self { data: from | (to << 6) | ((flag as u16) << 12) }
     }
 
+    #[inline(always)]
     pub fn is_capture(&self) -> bool {
         (self.data >> 12) as u8 & 1 == 1
     }
 
+    #[inline(always)]
     pub fn is_promo(&self) -> bool {
         (self.data >> 12) as u8 & 3 > 1
     }
 
+    #[inline(always)]
     pub fn promo_type(&self) -> PieceType {
         unsafe { core::mem::transmute((self.data >> 14) as u8 + 1) }
     }
@@ -130,10 +137,12 @@ impl Move {
 }
 
 impl MoveFlag {
+    #[inline(always)]
     pub fn is_promo(&self) -> bool {
         (*self as u8) & 3 > 1
     }
 
+    #[inline(always)]
     pub fn is_capture(&self) -> bool {
         (*self as u8) & 1 == 1
     }
