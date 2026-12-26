@@ -36,7 +36,7 @@ impl Board {
         }
 
         if ROOT {
-            println!("total: {cnt} ({:?})", t.elapsed());
+            println!("total: {cnt} ({:?}; {:?} n/s)", t.elapsed(), cnt as f32 / t.elapsed().as_secs_f32());
         }
 
         cnt
