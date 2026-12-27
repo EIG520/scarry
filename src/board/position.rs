@@ -12,7 +12,10 @@ use std::{
 use bitintr::Blsi;
 
 use crate::board::{
-    basic_movegen::{BRAYS, KINGMOVES, KMOVES, RRAYS, SLIDERS_SEMIALIGNED, pawn_attacks, reverse_as_u8}, bitboard::BitBoard, moves::{Move, MoveFlag}, position::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
+    basic_movegen::{BRAYS, KINGMOVES, KMOVES, RRAYS, SLIDERS_SEMIALIGNED, pawn_attacks, reverse_as_u8},
+    bitboard::BitBoard,
+    moves::{Move, MoveFlag},
+    position::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
 };
 
 #[macro_export]
