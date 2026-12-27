@@ -6,6 +6,27 @@ pub const BRAYS: [[u64; 64]; 4] = bishop_rays_lookup();
 pub const RRAYS: [[u64; 64]; 4] = rook_rays_lookup();
 pub const BRAYS_FULL: [u64; 64] = bishop_rays_full();
 pub const RRAYS_FULL: [u64; 64] = rook_rays_full();
+pub const SLIDERS_SEMIALIGNED: [[u64; 8]; 64] = sliders_semialigned();
+
+const fn sliders_semialigned() -> [[u64; 8]; 64] {
+    let mut k = [[0; 8]; 64];
+
+    let mut i = 0;
+    while i < 64 {
+        k[i][0] = BRAYS[1][i];
+        k[i][1] = BRAYS[2][i];
+        k[i][2] = RRAYS[1][i];
+        k[i][3] = RRAYS[2][i];
+
+        k[i][4] = BRAYS[3][i];
+        k[i][5] = BRAYS[0][i];
+        k[i][6] = RRAYS[3][i];
+        k[i][7] = RRAYS[0][i];
+
+        i += 1;
+    }
+    k
+}
 
 const fn knight_moves_lookup() -> [u64; 64] {
     let mut k = [0; 64];

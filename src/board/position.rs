@@ -12,10 +12,7 @@ use std::{
 use bitintr::Blsi;
 
 use crate::board::{
-    basic_movegen::{BRAYS, KINGMOVES, KMOVES, RRAYS, pawn_attacks, reverse_as_u8},
-    bitboard::BitBoard,
-    moves::{Move, MoveFlag},
-    position::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
+    basic_movegen::{BRAYS, KINGMOVES, KMOVES, RRAYS, SLIDERS_SEMIALIGNED, pawn_attacks, reverse_as_u8}, bitboard::BitBoard, moves::{Move, MoveFlag}, position::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
 };
 
 #[macro_export]
@@ -509,25 +506,25 @@ impl<Col: PosColor> Position<Col> {
         let idxs = [sq1.trailing_zeros() as usize, sq2.trailing_zeros() as usize];
 
         let ray_rev = Simd::from_array([
-            BRAYS[1][idxs[0]],
-            BRAYS[2][idxs[0]],
-            RRAYS[1][idxs[0]],
-            RRAYS[2][idxs[0]],
-            BRAYS[1][idxs[1]],
-            BRAYS[2][idxs[1]],
-            RRAYS[1][idxs[1]],
-            RRAYS[2][idxs[1]],
+            SLIDERS_SEMIALIGNED[idxs[0]][0],
+            SLIDERS_SEMIALIGNED[idxs[0]][1],
+            SLIDERS_SEMIALIGNED[idxs[0]][2],
+            SLIDERS_SEMIALIGNED[idxs[0]][3],
+            SLIDERS_SEMIALIGNED[idxs[1]][0],
+            SLIDERS_SEMIALIGNED[idxs[1]][1],
+            SLIDERS_SEMIALIGNED[idxs[1]][2],
+            SLIDERS_SEMIALIGNED[idxs[1]][3],
         ]);
 
         let ray_norev = Simd::from_array([
-            BRAYS[3][idxs[0]],
-            BRAYS[0][idxs[0]],
-            RRAYS[3][idxs[0]],
-            RRAYS[0][idxs[0]],
-            BRAYS[3][idxs[1]],
-            BRAYS[0][idxs[1]],
-            RRAYS[3][idxs[1]],
-            RRAYS[0][idxs[1]],
+            SLIDERS_SEMIALIGNED[idxs[0]][4],
+            SLIDERS_SEMIALIGNED[idxs[0]][5],
+            SLIDERS_SEMIALIGNED[idxs[0]][6],
+            SLIDERS_SEMIALIGNED[idxs[0]][7],
+            SLIDERS_SEMIALIGNED[idxs[1]][4],
+            SLIDERS_SEMIALIGNED[idxs[1]][5],
+            SLIDERS_SEMIALIGNED[idxs[1]][6],
+            SLIDERS_SEMIALIGNED[idxs[1]][7],
         ]);
 
         let attackers = Simd::from_array([
