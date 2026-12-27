@@ -284,17 +284,8 @@ impl<Col: PosColor> Position<Col> {
             }
         }
 
-        self.update_seen_sight_noreverse::<Col>(mv.from_sq(), mv.to_sq());
-        self.update_seen_sight_reverse::<Col>(mv.from_sq(), mv.to_sq());
-        // self.update_diag_seen_sight::<Col>(mv.to_sq());
-        // self.update_diag_seen_sight::<Col>(mv.from_sq());
-        // self.update_rect_seen_sight::<Col>(mv.to_sq());
-        // self.update_rect_seen_sight::<Col>(mv.from_sq());
+        self.update_seen_sight::<Col>(mv.from_sq(), mv.to_sq());
 
-        // println!("{}", mv);
-        // println!("{}", self.pieces());
-
-        // println!("{}", self.get_bitboard(Pawn));
         match mv.flag() {
             MoveFlag::PawnDoublePush => self.en_passant = self.pawn_push::<Col::NextColor>(BitBoard(mv.from_sq())),
             MoveFlag::EnPassant => {
@@ -514,102 +505,85 @@ impl<Col: PosColor> Position<Col> {
             | self.get_ray_extent::<C, false>(BitBoard(RRAYS[3][idx]));
     }
 
-    pub fn update_seen_sight_reverse<C: PosColor>(&mut self, sq1: u64, sq2: u64) {
-        let idx1 = sq1.trailing_zeros() as usize;
-        let idx2 = sq2.trailing_zeros() as usize;
+    pub fn update_seen_sight<C: PosColor>(&mut self, sq1: u64, sq2: u64) {
+        let idxs = [sq1.trailing_zeros() as usize, sq2.trailing_zeros() as usize];
 
-        let ray = Simd::from_array([
-            BRAYS[1][idx1],
-            BRAYS[2][idx1],
-            RRAYS[1][idx1],
-            RRAYS[2][idx1],
-            BRAYS[1][idx2],
-            BRAYS[2][idx2],
-            RRAYS[1][idx2],
-            RRAYS[2][idx2],
+        let ray_rev = Simd::from_array([
+            BRAYS[1][idxs[0]],
+            BRAYS[2][idxs[0]],
+            RRAYS[1][idxs[0]],
+            RRAYS[2][idxs[0]],
+            BRAYS[1][idxs[1]],
+            BRAYS[2][idxs[1]],
+            RRAYS[1][idxs[1]],
+            RRAYS[2][idxs[1]],
         ]);
 
-        let oray = [&BRAYS[3], &BRAYS[0], &RRAYS[3], &RRAYS[0], &BRAYS[3], &BRAYS[0], &RRAYS[3], &RRAYS[0]];
+        let ray_norev = Simd::from_array([
+            BRAYS[3][idxs[0]],
+            BRAYS[0][idxs[0]],
+            RRAYS[3][idxs[0]],
+            RRAYS[0][idxs[0]],
+            BRAYS[3][idxs[1]],
+            BRAYS[0][idxs[1]],
+            RRAYS[3][idxs[1]],
+            RRAYS[0][idxs[1]],
+        ]);
+
+        let attackers = Simd::from_array([
+            self.get_bitboard(Bishop).0 | self.get_bitboard(Queen).0,
+            self.get_bitboard(Bishop).0 | self.get_bitboard(Queen).0,
+            self.get_bitboard(Rook).0 | self.get_bitboard(Queen).0,
+            self.get_bitboard(Rook).0 | self.get_bitboard(Queen).0,
+            self.get_bitboard(Bishop).0 | self.get_bitboard(Queen).0,
+            self.get_bitboard(Bishop).0 | self.get_bitboard(Queen).0,
+            self.get_bitboard(Rook).0 | self.get_bitboard(Queen).0,
+            self.get_bitboard(Rook).0 | self.get_bitboard(Queen).0,
+        ]);
 
         let blockers = Simd::splat(self.pieces().0);
 
-        let t = blockers & ray;
+        let t = blockers & ray_rev;
         let lz = Simd::splat(1u64 << 63) >> (t.leading_zeros().simd_min(Simd::splat(63)));
         let tr = !lz & t;
-        let ray_extent = (tr ^ (tr - lz)) & ray;
-
-        let t = Simd::from_array([
-            self.get_bitboard(Bishop).0 | self.get_bitboard(Queen).0,
-            self.get_bitboard(Bishop).0 | self.get_bitboard(Queen).0,
-            self.get_bitboard(Rook).0 | self.get_bitboard(Queen).0,
-            self.get_bitboard(Rook).0 | self.get_bitboard(Queen).0,
-            self.get_bitboard(Bishop).0 | self.get_bitboard(Queen).0,
-            self.get_bitboard(Bishop).0 | self.get_bitboard(Queen).0,
-            self.get_bitboard(Rook).0 | self.get_bitboard(Queen).0,
-            self.get_bitboard(Rook).0 | self.get_bitboard(Queen).0,
-        ]);
-
-        let f = t & ray_extent;
+        let ray_extent = (tr ^ (tr - lz)) & ray_rev;
+        let f = attackers & ray_extent;
         let msk = BitBoard(f.simd_ne(Simd::splat(0)).to_bitmask());
-
         bitloop!(msk {
             let idx = msk.trailing_zeros() as usize;
-            self.update_sight_bb::<C, false>(BitBoard(f[idx]), BitBoard(oray[idx][f[idx].trailing_zeros() as usize]));
+            self.update_sight_bb::<C, false>(BitBoard(f[idx]), BitBoard(ray_norev[idx]), BitBoard(1u64 << idxs[idx / 4]));
         });
-    }
 
-    pub fn update_seen_sight_noreverse<C: PosColor>(&mut self, sq1: u64, sq2: u64) {
-        let idx1 = sq1.trailing_zeros() as usize;
-        let idx2 = sq2.trailing_zeros() as usize;
-
-        let ray = Simd::from_array([
-            BRAYS[0][idx1],
-            BRAYS[3][idx1],
-            RRAYS[0][idx1],
-            RRAYS[3][idx1],
-            BRAYS[0][idx2],
-            BRAYS[3][idx2],
-            RRAYS[0][idx2],
-            RRAYS[3][idx2],
-        ]);
-
-        let oray = [&BRAYS[2], &BRAYS[1], &RRAYS[2], &RRAYS[1], &BRAYS[2], &BRAYS[1], &RRAYS[2], &RRAYS[1]];
-
-        let blockers = Simd::splat(self.pieces().0);
-
-        let t = blockers & ray;
-        let rayblsi = ray & (!ray + Simd::splat(1));
-        let ray_extent = t ^ (t - rayblsi) & ray;
-
-        let t = Simd::from_array([
-            self.get_bitboard(Bishop).0 | self.get_bitboard(Queen).0,
-            self.get_bitboard(Bishop).0 | self.get_bitboard(Queen).0,
-            self.get_bitboard(Rook).0 | self.get_bitboard(Queen).0,
-            self.get_bitboard(Rook).0 | self.get_bitboard(Queen).0,
-            self.get_bitboard(Bishop).0 | self.get_bitboard(Queen).0,
-            self.get_bitboard(Bishop).0 | self.get_bitboard(Queen).0,
-            self.get_bitboard(Rook).0 | self.get_bitboard(Queen).0,
-            self.get_bitboard(Rook).0 | self.get_bitboard(Queen).0,
-        ]);
-
-        let f = t & ray_extent;
+        let t = blockers & ray_norev;
+        let rayblsi = ray_norev & (!ray_norev + Simd::splat(1));
+        let ray_extent = t ^ (t - rayblsi) & ray_norev;
+        let f = attackers & ray_extent;
         let msk = BitBoard(f.simd_ne(Simd::splat(0)).to_bitmask());
-
         bitloop!(msk {
             let idx = msk.trailing_zeros() as usize;
-            self.update_sight_bb::<C, true>(BitBoard(f[idx]), BitBoard(oray[idx][f[idx].trailing_zeros() as usize]));
+            self.update_sight_bb::<C, true>(BitBoard(f[idx]), BitBoard(ray_rev[idx]), BitBoard(1u64 << idxs[idx / 4]));
         });
     }
 
     #[inline(always)]
-    fn update_sight_bb<C: PosColor, const NREV: bool>(&mut self, b: BitBoard, inray: BitBoard) {
+    fn update_sight_bb<C: PosColor, const NREV: bool>(
+        &mut self,
+        b: BitBoard,
+        inray: BitBoard,
+        changed_piece: BitBoard,
+    ) {
         let idxi = b.0.trailing_zeros() as usize;
-
+        // Can reuse rays for blocking
         self.can_see[idxi] &= !inray;
-        self.can_see[idxi] |= if (b & (self.pieces_col::<C>())).0 == 0 {
-            self.get_ray_extent::<C::NextColor, NREV>(inray)
-        } else {
-            self.get_ray_extent::<C, NREV>(inray)
+
+        // CANT reuse rays here since king xored out depends on color
+        // maybe split by color and sometimes reuse?
+        if self.pieces().0 & changed_piece.0 == 0 {
+            self.can_see[idxi] |= if (b & (self.pieces_col::<C>())).0 == 0 {
+                self.get_ray_extent::<C::NextColor, NREV>(inray)
+            } else {
+                self.get_ray_extent::<C, NREV>(inray)
+            }
         }
     }
 
