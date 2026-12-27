@@ -6,40 +6,6 @@ pub const BRAYS: [[u64; 64]; 4] = bishop_rays_lookup();
 pub const RRAYS: [[u64; 64]; 4] = rook_rays_lookup();
 pub const BRAYS_FULL: [u64; 64] = bishop_rays_full();
 pub const RRAYS_FULL: [u64; 64] = rook_rays_full();
-pub const REVERSE_BLSMSK_REVERSE: [u8; 256] = reverse_b();
-pub const REVERSE_BLSMSK_BLSR_REVERSE: [u8; 256] = reverse_bb();
-
-const fn reverse_b() -> [u8; 256] {
-    let mut k = [0; 256];
-
-    let mut i = 0;
-    while i < 256 {
-        k[i] = (blsmsk((i as u8).reverse_bits() as u64) as u8).reverse_bits();
-        i += 1;
-    }
-
-    k
-}
-
-const fn reverse_bb() -> [u8; 256] {
-    let mut k = [0; 256];
-
-    let mut i = 0;
-    while i < 256 {
-        k[i] = (blsmsk(blsr((i as u8).reverse_bits() as u64)) as u8).reverse_bits();
-        i += 1;
-    }
-
-    k
-}
-
-const fn blsmsk(x: u64) -> u64 {
-    x ^ x.wrapping_sub(1)
-}
-
-const fn blsr(x: u64) -> u64 {
-    x & x.wrapping_sub(1)
-}
 
 const fn knight_moves_lookup() -> [u64; 64] {
     let mut k = [0; 64];
@@ -253,4 +219,9 @@ pub fn double_push_mask<Col: PosColor>(bb: BitBoard) -> BitBoard {
 
 pub fn promo_froms<Col: PosColor>() -> BitBoard {
     if Col::is_white() { BitBoard(0x00FF000000000000) } else { BitBoard(0xFF00) }
+}
+
+// Note: this is quite slow
+pub fn reverse_as_u8(x: u64) -> u64 {
+    (x as u8).reverse_bits() as u64
 }

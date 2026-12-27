@@ -7,9 +7,7 @@ use std::{
 use bitintr::Blsi;
 
 use crate::board::{
-    basic_movegen::{
-        BRAYS, KINGMOVES, KMOVES, REVERSE_BLSMSK_BLSR_REVERSE, REVERSE_BLSMSK_REVERSE, RRAYS, pawn_attacks,
-    },
+    basic_movegen::{BRAYS, KINGMOVES, KMOVES, RRAYS, pawn_attacks, reverse_as_u8},
     bitboard::BitBoard,
     moves::{Move, MoveFlag},
     position::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
@@ -760,19 +758,22 @@ impl<Col: PosColor> Position<Col> {
 }
 
 pub fn get_ray_extent_blockers<const REV: bool>(ray: BitBoard, blockers: BitBoard) -> BitBoard {
-    BitBoard(unsafe {
-        if REV {
-            _pdep_u64(REVERSE_BLSMSK_REVERSE[_pext_u64(blockers.0, ray.0) as usize] as u64, ray.0)
-        } else {
-            _pdep_u64(_blsmsk_u64(_pext_u64(blockers.0, ray.0)), ray.0)
-        }
+    BitBoard(if REV {
+        let t = blockers.0 & ray.0;
+        let lz = (1u64 << 63).wrapping_shr(t.leading_zeros().clamp(0, 63));
+        let tr = !lz & t;
+
+        (tr ^ (tr - lz)) & ray.0
+    } else {
+        let t = blockers.0 & ray.0;
+        (t ^ (t - ray.0.blsi())) & ray.0
     })
 }
 
 pub fn get_xray_extent_blockers<const REV: bool>(ray: BitBoard, blockers: BitBoard) -> BitBoard {
     BitBoard(unsafe {
         if REV {
-            _pdep_u64(REVERSE_BLSMSK_BLSR_REVERSE[_pext_u64(blockers.0, ray.0) as usize] as u64, ray.0)
+            _pdep_u64(reverse_as_u8(_blsmsk_u64(_blsr_u64(reverse_as_u8(_pext_u64(blockers.0, ray.0))))), ray.0)
         } else {
             _pdep_u64(_blsmsk_u64(_blsr_u64(_pext_u64(blockers.0, ray.0))), ray.0)
         }
