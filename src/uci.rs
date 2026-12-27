@@ -1,4 +1,8 @@
-use crate::board::position::Board;
+use crate::board::{
+    bitboard::BitBoard,
+    moves::letter_to_col,
+    position::{AnyPosition, Board},
+};
 
 #[derive(Default)]
 pub struct UCIHandler {
@@ -21,7 +25,6 @@ impl UCIHandler {
     pub fn handle_once<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {
         match &inp.next() {
             Some("position") => {
-                println!("handling position");
                 self.handle_position(inp);
             }
             Some("d") => {
@@ -36,9 +39,9 @@ impl UCIHandler {
 
     pub fn handle_position<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {
         match inp.next() {
-            Some("startpos") => {
-                println!("handling star");
-                self.board = Board::default()
+            Some("startpos") => self.board = Board::default(),
+            Some("fen") => {
+                self.handle_fen(inp);
             }
             _ => {
                 todo!()
@@ -54,6 +57,106 @@ impl UCIHandler {
                 todo!()
             }
         }
+    }
+
+    // todo: not panic on bad fen input. also use fullmove clock
+    pub fn handle_fen<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {
+        let board = inp.next().expect("missing fen");
+        let col = inp.next().expect("missing part of fen");
+        let castle_rights = inp.next().expect("missing part of fen");
+        let mut ep_square = inp.next().expect("missing part of fen").chars();
+        let halfmove_clock = inp.next().unwrap_or("0");
+        let _fullmove_clock = inp.next();
+
+        let mut white_pieces = BitBoard(0);
+        let mut black_pieces = BitBoard(0);
+        let mut pawns = BitBoard(0);
+        let mut knights = BitBoard(0);
+        let mut bishops = BitBoard(0);
+        let mut rooks = BitBoard(0);
+        let mut queens = BitBoard(0);
+        let mut kings = BitBoard(0);
+
+        for (y, row) in board.split('/').rev().enumerate() {
+            let mut x = 0;
+
+            for c in row.chars().rev() {
+                let sq = BitBoard(1 << (x + 8 * y));
+
+                if let Ok(n) = String::from(c).parse::<usize>() {
+                    x += n;
+                } else if c.is_uppercase() {
+                    white_pieces |= sq;
+                    x += 1;
+                } else {
+                    black_pieces |= sq;
+                    x += 1;
+                }
+
+                match c.to_lowercase().next() {
+                    Some('p') => {
+                        pawns |= sq;
+                    }
+                    Some('n') => {
+                        knights |= sq;
+                    }
+                    Some('b') => {
+                        bishops |= sq;
+                    }
+                    Some('r') => {
+                        rooks |= sq;
+                    }
+                    Some('q') => {
+                        queens |= sq;
+                    }
+                    Some('k') => {
+                        kings |= sq;
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        let mut mcastle_rights = [false; 4];
+        for c in castle_rights.chars() {
+            match c {
+                'Q' => {
+                    mcastle_rights[0] = true;
+                }
+                'K' => {
+                    mcastle_rights[1] = true;
+                }
+                'q' => {
+                    mcastle_rights[2] = true;
+                }
+                'k' => {
+                    mcastle_rights[3] = true;
+                }
+                '-' => {
+                    
+                }
+                _ => {
+                    println!("info unable to parse castle rights")
+                }
+            }
+        }
+
+        let mut mep_square = BitBoard(0);
+        if let Some(c) = ep_square.next() 
+            && let Some(d) = ep_square.next() 
+            && let Ok(k) = String::from(d).parse::<usize>() {
+            mep_square = BitBoard(1 << (8 * k + letter_to_col(c) as usize));
+        }
+
+        self.board = Board::with_position(AnyPosition::new(
+            col.to_lowercase() == "w",
+            white_pieces,
+            black_pieces,
+            [pawns, knights, bishops, rooks, queens, kings],
+            mep_square,
+            mcastle_rights,
+            halfmove_clock.parse().expect("unable to parse half move clock"),
+        ));
     }
 
     pub fn handle_moves<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {

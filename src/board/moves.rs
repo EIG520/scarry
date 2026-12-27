@@ -1,11 +1,12 @@
 use std::fmt::{Debug, Display};
 
 use crate::board::{
+    basic_movegen::KINGMOVES,
     moves::MoveFlag::{
         CapPromoBishop, CapPromoKnight, CapPromoQueen, CapPromoRook, PromoBishop, PromoKnight, PromoQueen, PromoRook,
     },
     position::{
-        PieceType::{self, Pawn},
+        PieceType::{self, King, Pawn},
         PosColor, Position,
     },
 };
@@ -115,7 +116,6 @@ impl Move {
             flag = MoveFlag::Capture
         }
 
-        // TODO: castling flag
         if chars.len() > 4 {
             flag = match (chars[4], flag == MoveFlag::Capture) {
                 ('q', false) => PromoQueen,
@@ -130,7 +130,11 @@ impl Move {
             }
         }
 
-        println!("{:?}", Self::new(from_sq, to_sq, flag));
+        if pos.piece_on_square(from_sq as usize) == King && KINGMOVES[from_sq as usize] & (1 << to_sq) == 0 {
+            flag = MoveFlag::Castle
+        }
+
+        // println!("{:?}", Self::new(from_sq, to_sq, flag));
 
         Self::new(from_sq, to_sq, flag)
     }

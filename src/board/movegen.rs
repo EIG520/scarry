@@ -21,7 +21,7 @@ impl<Col: PosColor> Position<Col> {
         self.refresh_checkmask();
         let rpinmask = self.rect_pinmask();
         let dpinmask = self.diag_pinmask();
-        let unpinmask = !(self.rect_pinmask() | self.diag_pinmask());
+        let unpinmask = !(rpinmask | dpinmask);
         let attacked = self.attacked_squares();
 
         self.gen_knight_moves(movelist, unpinmask, self.checkmask());
@@ -33,7 +33,7 @@ impl<Col: PosColor> Position<Col> {
 
         self.gen_diag_slider_moves(movelist, dpinmask, self.checkmask() & dpinmask);
         self.gen_pawn_attacks(movelist, dpinmask, self.checkmask() & dpinmask);
-        self.gen_en_passant(movelist, dpinmask, self.checkmask());
+        self.gen_en_passant(movelist, dpinmask, self.checkmask() & dpinmask);
 
         self.gen_rect_slider_moves(movelist, rpinmask, self.checkmask() & rpinmask);
         self.gen_pawn_pushes(movelist, rpinmask, self.checkmask() & rpinmask);
@@ -70,7 +70,7 @@ impl<Col: PosColor> Position<Col> {
     }
 
     fn gen_en_passant(&self, movelist: &mut Vec<Move>, piecemask: BitBoard, movemask: BitBoard) {
-        if self.ep_square().0 & movemask.0 == 0 {
+        if self.ep_square().0 & movemask.0 == 0 && movemask != pawn_push_mask::<Col>(self.ep_square()) {
             return;
         }
 
@@ -106,7 +106,7 @@ impl<Col: PosColor> Position<Col> {
             movelist.push(Move::new(sq, self.double_push_sq::<Col>(sq), MoveFlag::PawnDoublePush));
         });
 
-        let promopawns = pawns & promo_froms::<Col>();
+        let promopawns = pawns & promo_froms::<Col>() & pawn_push_mask::<Col>(movemask);
         bitloop!(promopawns {
             let sq = promopawns.trailing_zeros() as u16;
             movelist.push(Move::new(sq, self.pawn_push_sq::<Col>(sq), MoveFlag::PromoKnight));

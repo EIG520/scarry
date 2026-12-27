@@ -69,6 +69,10 @@ impl Board {
     pub fn occupancy(&self) -> BitBoard {
         self.positions.last().expect("empty position list").occupancy()
     }
+
+    pub fn with_position(p: AnyPosition) -> Self {
+        Self { positions: vec![p] }
+    }
 }
 
 impl Default for Board {
@@ -163,6 +167,31 @@ impl AnyPosition {
         unpack_pos!(self p {
             p.pieces()
         })
+    }
+
+    pub fn new(
+        is_white: bool,
+        white_pieces: BitBoard,
+        black_pieces: BitBoard,
+        pieces_boards: [BitBoard; 6],
+        en_passant: BitBoard,
+        castle_rights: [bool; 4],
+        hmc: usize,
+    ) -> Self {
+        let mut pos = AnyPosition::Black(Position::<Black>::new(
+            white_pieces,
+            black_pieces,
+            pieces_boards,
+            en_passant,
+            castle_rights,
+            hmc,
+        ));
+
+        if is_white {
+            pos.swap_color();
+        }
+
+        pos
     }
 }
 
@@ -302,8 +331,10 @@ impl<Col: PosColor> Position<Col> {
             MoveFlag::Castle => {
                 if mv.to_sq() & 0x0F0F0F0F0F0F0F0F != 0 {
                     *self.get_bitboard_mut(Rook) ^= BitBoard((mv.to_sq() >> 1) | (mv.to_sq() << 1));
+                    *self.pieces_col_mut::<Col::NextColor>() ^= BitBoard((mv.to_sq() >> 1) | (mv.to_sq() << 1));
                 } else {
                     *self.get_bitboard_mut(Rook) ^= BitBoard((mv.to_sq() << 2) | (mv.to_sq() >> 1));
+                    *self.pieces_col_mut::<Col::NextColor>() ^= BitBoard((mv.to_sq() << 2) | (mv.to_sq() >> 1));
                 }
                 self.populate_sight();
             }
@@ -780,6 +811,30 @@ impl<Col: PosColor> Position<Col> {
 
     pub fn kingside_rook_start<C: PosColor>(&self) -> BitBoard {
         if C::is_white() { BitBoard(1) } else { BitBoard(0x0100000000000000) }
+    }
+
+    pub fn new(
+        white_pieces: BitBoard,
+        black_pieces: BitBoard,
+        piece_boards: [BitBoard; 6],
+        en_passant: BitBoard,
+        castle_rights: [bool; 4],
+        hmc: usize,
+    ) -> Self {
+        let mut s = Self {
+            white_pieces,
+            black_pieces,
+
+            piece_boards,
+            can_see: [BitBoard(0); 64],
+            en_passant,
+            castle_rights,
+            checkmask: BitBoard(0xFFFFFFFFFFFFFFFF),
+            hmc,
+            zst493: PhantomData,
+        };
+        s.populate_sight();
+        s
     }
 }
 
