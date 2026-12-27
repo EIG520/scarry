@@ -2,7 +2,11 @@ use std::{
     arch::x86_64::{_blsmsk_u64, _blsr_u64, _pdep_u64, _pext_u64},
     fmt::{Debug, Display},
     marker::PhantomData,
-    simd::{Simd, cmp::SimdOrd, num::SimdUint},
+    simd::{
+        Simd,
+        cmp::{SimdOrd, SimdPartialEq},
+        num::SimdUint,
+    },
 };
 
 use bitintr::Blsi;
@@ -525,6 +529,8 @@ impl<Col: PosColor> Position<Col> {
             RRAYS[2][idx2],
         ]);
 
+        let oray = [&BRAYS[3], &BRAYS[0], &RRAYS[3], &RRAYS[0], &BRAYS[3], &BRAYS[0], &RRAYS[3], &RRAYS[0]];
+
         let blockers = Simd::splat(self.pieces().0);
 
         let t = blockers & ray;
@@ -544,17 +550,12 @@ impl<Col: PosColor> Position<Col> {
         ]);
 
         let f = t & ray_extent;
+        let msk = BitBoard(f.simd_ne(Simd::splat(0)).to_bitmask());
 
-        if f != Simd::splat(0) {
-            self.update_diag_sight_dir_b::<C, 1, false>(BitBoard(f[0]));
-            self.update_diag_sight_dir_b::<C, 2, false>(BitBoard(f[1]));
-            self.update_rect_sight_dir_b::<C, 1, false>(BitBoard(f[2]));
-            self.update_rect_sight_dir_b::<C, 2, false>(BitBoard(f[3]));
-            self.update_diag_sight_dir_b::<C, 1, false>(BitBoard(f[4]));
-            self.update_diag_sight_dir_b::<C, 2, false>(BitBoard(f[5]));
-            self.update_rect_sight_dir_b::<C, 1, false>(BitBoard(f[6]));
-            self.update_rect_sight_dir_b::<C, 2, false>(BitBoard(f[7]));
-        }
+        bitloop!(msk {
+            let idx = msk.trailing_zeros() as usize;
+            self.update_sight_bb::<C, false>(BitBoard(f[idx]), BitBoard(oray[idx][f[idx].trailing_zeros() as usize]));
+        });
     }
 
     pub fn update_seen_sight_noreverse<C: PosColor>(&mut self, sq1: u64, sq2: u64) {
@@ -571,6 +572,8 @@ impl<Col: PosColor> Position<Col> {
             RRAYS[0][idx2],
             RRAYS[3][idx2],
         ]);
+
+        let oray = [&BRAYS[2], &BRAYS[1], &RRAYS[2], &RRAYS[1], &BRAYS[2], &BRAYS[1], &RRAYS[2], &RRAYS[1]];
 
         let blockers = Simd::splat(self.pieces().0);
 
@@ -590,98 +593,23 @@ impl<Col: PosColor> Position<Col> {
         ]);
 
         let f = t & ray_extent;
+        let msk = BitBoard(f.simd_ne(Simd::splat(0)).to_bitmask());
 
-        if f != Simd::splat(0) {
-            self.update_diag_sight_dir_b::<C, 0, true>(BitBoard(f[0]));
-            self.update_diag_sight_dir_b::<C, 3, true>(BitBoard(f[1]));
-            self.update_rect_sight_dir_b::<C, 0, true>(BitBoard(f[2]));
-            self.update_rect_sight_dir_b::<C, 3, true>(BitBoard(f[3]));
-            self.update_diag_sight_dir_b::<C, 0, true>(BitBoard(f[4]));
-            self.update_diag_sight_dir_b::<C, 3, true>(BitBoard(f[5]));
-            self.update_rect_sight_dir_b::<C, 0, true>(BitBoard(f[6]));
-            self.update_rect_sight_dir_b::<C, 3, true>(BitBoard(f[7]));
-        }
+        bitloop!(msk {
+            let idx = msk.trailing_zeros() as usize;
+            self.update_sight_bb::<C, true>(BitBoard(f[idx]), BitBoard(oray[idx][f[idx].trailing_zeros() as usize]));
+        });
     }
 
     #[inline(always)]
-    pub fn update_diag_seen_sight<C: PosColor>(&mut self, sq: u64) {
-        let idx = sq.trailing_zeros() as usize;
+    fn update_sight_bb<C: PosColor, const NREV: bool>(&mut self, b: BitBoard, inray: BitBoard) {
+        let idxi = b.0.trailing_zeros() as usize;
 
-        // self.update_diag_sight_dir::<C, 0, false, true>(idx);
-        self.update_diag_sight_dir::<C, 1, true, false>(idx);
-        self.update_diag_sight_dir::<C, 2, true, false>(idx);
-        // self.update_diag_sight_dir::<C, 3, false, true>(idx);
-    }
-
-    fn update_diag_sight_dir<C: PosColor, const DIR: usize, const REV: bool, const NREV: bool>(&mut self, idx: usize) {
-        let ray = BitBoard(BRAYS[DIR][idx]);
-
-        let b = self.get_ray_extent::<C, REV>(ray) & (self.get_bitboard(Bishop) | self.get_bitboard(Queen));
-        if b.0 != 0 {
-            let idxi = b.0.trailing_zeros() as usize;
-
-            let inray = BitBoard(BRAYS[(DIR + 2) % 4][idxi]);
-            self.can_see[idxi] &= !inray;
-            self.can_see[idxi] |= if (b & (self.pieces_col::<C>())).0 == 0 {
-                self.get_ray_extent::<C::NextColor, NREV>(inray)
-            } else {
-                self.get_ray_extent::<C, NREV>(inray)
-            }
-        }
-    }
-
-    fn update_diag_sight_dir_b<C: PosColor, const DIR: usize, const NREV: bool>(&mut self, b: BitBoard) {
-        if b.0 != 0 {
-            let idxi = b.0.trailing_zeros() as usize;
-
-            let inray = BitBoard(BRAYS[(DIR + 2) % 4][idxi]);
-            self.can_see[idxi] &= !inray;
-            self.can_see[idxi] |= if (b & (self.pieces_col::<C>())).0 == 0 {
-                self.get_ray_extent::<C::NextColor, NREV>(inray)
-            } else {
-                self.get_ray_extent::<C, NREV>(inray)
-            }
-        }
-    }
-
-    #[inline(always)]
-    pub fn update_rect_seen_sight<C: PosColor>(&mut self, sq: u64) {
-        let idx = sq.trailing_zeros() as usize;
-
-        // self.update_rect_sight_dir::<C, 0, false, true>(idx);
-        self.update_rect_sight_dir::<C, 1, true, false>(idx);
-        self.update_rect_sight_dir::<C, 2, true, false>(idx);
-        // self.update_rect_sight_dir::<C, 3, false, true>(idx);
-    }
-
-    fn update_rect_sight_dir<C: PosColor, const DIR: usize, const REV: bool, const NREV: bool>(&mut self, idx: usize) {
-        let ray = BitBoard(RRAYS[DIR][idx]);
-
-        let b = self.get_ray_extent::<C, REV>(ray) & (self.get_bitboard(Rook) | self.get_bitboard(Queen));
-        if b.0 != 0 {
-            let idxi = b.0.trailing_zeros() as usize;
-
-            let inray = BitBoard(RRAYS[(DIR + 2) % 4][idxi]);
-            self.can_see[idxi] &= !inray;
-            self.can_see[idxi] |= if (b & (self.pieces_col::<C>())).0 == 0 {
-                self.get_ray_extent::<C::NextColor, NREV>(inray)
-            } else {
-                self.get_ray_extent::<C, NREV>(inray)
-            }
-        }
-    }
-
-    fn update_rect_sight_dir_b<C: PosColor, const DIR: usize, const NREV: bool>(&mut self, b: BitBoard) {
-        if b.0 != 0 {
-            let idxi = b.0.trailing_zeros() as usize;
-
-            let inray = BitBoard(RRAYS[(DIR + 2) % 4][idxi]);
-            self.can_see[idxi] &= !inray;
-            self.can_see[idxi] |= if (b & (self.pieces_col::<C>())).0 == 0 {
-                self.get_ray_extent::<C::NextColor, NREV>(inray)
-            } else {
-                self.get_ray_extent::<C, NREV>(inray)
-            }
+        self.can_see[idxi] &= !inray;
+        self.can_see[idxi] |= if (b & (self.pieces_col::<C>())).0 == 0 {
+            self.get_ray_extent::<C::NextColor, NREV>(inray)
+        } else {
+            self.get_ray_extent::<C, NREV>(inray)
         }
     }
 
