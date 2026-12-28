@@ -46,9 +46,13 @@ impl UCIHandler {
                 println!("readyok");
             }
             Some("ucinewgame") => {}
-            Some("quit") => { return true }
-            Some("bench") => { self.handle_bench() }
-            Some("uci") => { println!("id name Scarry\nid author Evan Guerra (ZTS439/EIG520)\n\noption name Hash type spin default 0 min 0 max 0\noption name Threads type spin default 1 min 1 max 1\nuciok") }
+            Some("quit") => return true,
+            Some("bench") => self.handle_bench(),
+            Some("uci") => {
+                println!(
+                    "id name Scarry\nid author Evan Guerra (ZTS439/EIG520)\n\noption name Hash type spin default 0 min 0 max 0\noption name Threads type spin default 1 min 1 max 1\nuciok"
+                )
+            }
             _ => {
                 println!("info command not recognized");
             }
@@ -220,7 +224,10 @@ impl UCIHandler {
         if self.run_search && ROOT {
             let mut searcher = Searcher::new(self.board.clone());
 
-            searcher.iterative_deepen::<false>(if self.board.is_white_to_move() { self.wtime } else { self.btime } / 20, 100);
+            searcher.iterative_deepen::<false>(
+                if self.board.is_white_to_move() { self.wtime } else { self.btime } / 20,
+                100,
+            );
         }
     }
 
@@ -252,7 +259,7 @@ impl UCIHandler {
         let suite = include_str!("bench_suite.epd");
         let mut total_nodes = 0;
         let timer = Instant::now();
-        
+
         for line in suite.lines() {
             let mut it = line.split(';');
 

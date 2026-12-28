@@ -98,9 +98,9 @@ impl Board {
 
     pub fn is_white_to_move(&self) -> bool {
         match self.positions.last() {
-            Some(AnyPosition::White(_)) => { true }
-            Some(AnyPosition::Black(_)) => { false }
-            None => { false }
+            Some(AnyPosition::White(_)) => true,
+            Some(AnyPosition::Black(_)) => false,
+            None => false,
         }
     }
 }

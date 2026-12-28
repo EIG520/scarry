@@ -11,7 +11,6 @@ pub struct Searcher {
     pub search_ms: u128,
     best_eval: i32,
     timer: Instant,
-
 }
 
 impl Searcher {
@@ -73,7 +72,15 @@ impl Searcher {
     }
 
     pub fn new(board: Board) -> Self {
-        Self { board, nodes: 0, search_best_move: None, best_eval: 0, best_move: None, search_ms: 0, timer: Instant::now() }
+        Self {
+            board,
+            nodes: 0,
+            search_best_move: None,
+            best_eval: 0,
+            best_move: None,
+            search_ms: 0,
+            timer: Instant::now(),
+        }
     }
 }
 
@@ -85,9 +92,8 @@ impl Searcher {
 
         let mut depth = 1;
 
-        while self.timer.elapsed().as_millis() < self.search_ms
-            && depth <= maxdepth {
-            let eval = self.search::<true>(depth, -99999, 99999, 0);
+        while self.timer.elapsed().as_millis() < self.search_ms && depth <= maxdepth {
+            self.search::<true>(depth, -99999, 99999, 0);
 
             if !HIDDEN {
                 println!(
@@ -103,7 +109,7 @@ impl Searcher {
 
             depth += 1;
         }
-        
+
         if !HIDDEN {
             println!("bestmove {}", self.best_move.map_or("h9h9".to_string(), |mv| mv.to_string()));
         }
