@@ -7,4 +7,4 @@ NAME := $(EXE)
 endif
 
 native:
-	cargo rustc --release --bin scarry -- --emit link=$(NAME)
+	cargo +nightly rustc --release --bin scarry -- --emit link=$(NAME)
