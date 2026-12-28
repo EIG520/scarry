@@ -40,7 +40,7 @@ impl UCIHandler {
                 self.handle_position(inp);
             }
             Some("d") => {
-                println!("{}", self.board.occupancy());
+                println!("{}", self.board);
             }
             Some("go") => self.handle_go::<_, true>(inp),
             Some("isready") => {

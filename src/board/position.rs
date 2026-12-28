@@ -111,6 +111,12 @@ impl Default for Board {
     }
 }
 
+impl Display for Board {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.positions.last().unwrap())
+    }
+}
+
 #[macro_export]
 macro_rules! bitloop {
     ($x:tt$y:block) => {
@@ -222,6 +228,38 @@ impl AnyPosition {
         }
 
         pos
+    }
+}
+
+impl Display for AnyPosition {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        unpack_pos!(self p {
+            for i in (0..64).rev() {
+                let s = match (p.piece_on_square(i), p.white_pieces().0 & (1 << i) != 0) {
+                    (Pawn, true) => "P",
+                    (Knight, true) => "N",
+                    (Bishop, true) => "B",
+                    (Rook, true) => "R",
+                    (Queen, true) => "Q",
+                    (King, true) => "K",
+                    (Pawn, false) => "p",
+                    (Knight, false) => "n",
+                    (Bishop, false) => "b",
+                    (Rook, false) => "r",
+                    (Queen, false) => "q",
+                    (King, false) => "k",
+                    (PieceType::None, _) => "."
+                };
+
+                write!(f, "{s}")?;
+
+                if i % 8 == 0 {
+                    writeln!(f)?;
+                }
+            }
+        });
+
+        Ok(())
     }
 }
 

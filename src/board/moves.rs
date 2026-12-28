@@ -105,8 +105,8 @@ impl Move {
 
         let mut flag = MoveFlag::Normal;
 
-        if pos.piece_on_square(from_sq as usize) == Pawn && to_sq == from_sq.wrapping_add(16)
-            || to_sq == from_sq.wrapping_sub(16)
+        if pos.piece_on_square(from_sq as usize) == Pawn
+            && (to_sq == from_sq.wrapping_add(16) || to_sq == from_sq.wrapping_sub(16))
         {
             flag = MoveFlag::PawnDoublePush
         }

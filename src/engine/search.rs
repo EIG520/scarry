@@ -96,7 +96,8 @@ impl Searcher {
 
         while self.timer.elapsed().as_millis() < self.search_ms && depth <= maxdepth {
             if let Some(snodes) = self.soft_nodes
-                && self.nodes >= snodes {
+                && self.nodes >= snodes
+            {
                 break;
             }
 
