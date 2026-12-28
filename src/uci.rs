@@ -47,6 +47,7 @@ impl UCIHandler {
             }
             Some("ucinewgame") => {}
             Some("quit") => { return true }
+            Some("bench") => { self.handle_bench() }
             Some("uci") => { println!("id name Scarry\nid author Evan Guerra (ZTS439/EIG520)\n\noption name Hash type spin default 0 min 0 max 0\noption name Threads type spin default 1 min 1 max 1\nuciok") }
             _ => {
                 println!("info command not recognized");
@@ -219,7 +220,7 @@ impl UCIHandler {
         if self.run_search && ROOT {
             let mut searcher = Searcher::new(self.board.clone());
 
-            searcher.iterative_deepen(if self.board.is_white_to_move() { self.wtime } else { self.btime } / 20);
+            searcher.iterative_deepen::<false>(if self.board.is_white_to_move() { self.wtime } else { self.btime } / 20, 100);
         }
     }
 
@@ -244,6 +245,29 @@ impl UCIHandler {
         } else {
             println!("info unable to parse depth");
         }
+    }
+
+    pub fn handle_bench(&mut self) {
+        let suite = include_str!("bench_suite.epd");
+        let mut total_nodes = 0;
+        let timer = Instant::now();
+        
+        for line in suite.lines() {
+            let mut it = line.split(';');
+
+            let fen = it.next().unwrap();
+            let depth = it.next().unwrap().parse().unwrap();
+
+            self.handle_fen(&mut fen.split_whitespace());
+
+            let mut searcher = Searcher::new(self.board.clone());
+
+            searcher.iterative_deepen::<true>(99999, depth);
+
+            total_nodes += searcher.nodes;
+        }
+
+        println!("{total_nodes} nodes {} nps", 1000 * total_nodes / timer.elapsed().as_millis());
     }
 
     // test movegen on suite (from Ethereal)

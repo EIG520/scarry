@@ -76,29 +76,34 @@ impl Searcher {
 }
 
 impl Searcher {
-    pub fn iterative_deepen(&mut self, ms: u128) {
+    pub fn iterative_deepen<const HIDDEN: bool>(&mut self, ms: u128, maxdepth: usize) {
         self.search_ms = ms;
         self.nodes = 0;
         self.timer = Instant::now();
 
         let mut depth = 1;
 
-        while self.timer.elapsed().as_millis() < self.search_ms {
+        while self.timer.elapsed().as_millis() < self.search_ms
+            && depth <= maxdepth {
             let eval = self.search::<true>(depth, -99999, 99999, 0);
 
-            println!(
-                "info depth {} nodes {} nps {} score cp {} time {} pv {}",
-                depth,
-                self.nodes,
-                (1000 * self.nodes).checked_div(self.timer.elapsed().as_millis()).unwrap_or_default(),
-                eval,
-                self.timer.elapsed().as_millis(),
-                self.best_move.map_or("h9h9".to_string(), |mv| mv.to_string())
-            );
+            if !HIDDEN {
+                println!(
+                    "info depth {} nodes {} nps {} score cp {} time {} pv {}",
+                    depth,
+                    self.nodes,
+                    (1000 * self.nodes).checked_div(self.timer.elapsed().as_millis()).unwrap_or_default(),
+                    eval,
+                    self.timer.elapsed().as_millis(),
+                    self.best_move.map_or("h9h9".to_string(), |mv| mv.to_string())
+                );
+            }
 
             depth += 1;
         }
         
-        println!("bestmove {}", self.best_move.map_or("h9h9".to_string(), |mv| mv.to_string()));
+        if !HIDDEN {
+            println!("bestmove {}", self.best_move.map_or("h9h9".to_string(), |mv| mv.to_string()));
+        }
     }
 }
