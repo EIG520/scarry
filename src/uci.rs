@@ -226,6 +226,7 @@ impl UCIHandler {
 
     pub fn handle_depth<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {
         let mut searcher = Searcher::new(self.board.clone());
+        searcher.search_ms = 99999999;
 
         if let Some(d_str) = inp.next()
             && let Ok(d) = d_str.parse()

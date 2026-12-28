@@ -8,7 +8,8 @@ pub struct Searcher {
     pub nodes: u128,
     pub search_best_move: Option<Move>,
     pub best_move: Option<Move>,
-    search_ms: u128,
+    pub search_ms: u128,
+    best_eval: i32,
     timer: Instant,
 
 }
@@ -64,14 +65,15 @@ impl Searcher {
         }
 
         if ROOT && self.timer.elapsed().as_millis() <= self.search_ms {
-            self.best_move = self.search_best_move
+            self.best_move = self.search_best_move;
+            self.best_eval = best_eval;
         }
 
         best_eval
     }
 
     pub fn new(board: Board) -> Self {
-        Self { board, nodes: 0, search_best_move: None, best_move: None, search_ms: 0, timer: Instant::now() }
+        Self { board, nodes: 0, search_best_move: None, best_eval: 0, best_move: None, search_ms: 0, timer: Instant::now() }
     }
 }
 
@@ -93,7 +95,7 @@ impl Searcher {
                     depth,
                     self.nodes,
                     (1000 * self.nodes).checked_div(self.timer.elapsed().as_millis()).unwrap_or_default(),
-                    eval,
+                    self.best_eval,
                     self.timer.elapsed().as_millis(),
                     self.best_move.map_or("h9h9".to_string(), |mv| mv.to_string())
                 );
