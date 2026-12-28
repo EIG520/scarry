@@ -15,6 +15,7 @@ pub struct UCIHandler {
 
     wtime: u128,
     btime: u128,
+    softnodes: Option<u128>,
     run_search: bool,
 }
 
@@ -190,6 +191,7 @@ impl UCIHandler {
 
     pub fn handle_go<'a, T: Iterator<Item = &'a str>, const ROOT: bool>(&mut self, inp: &mut T) {
         if ROOT {
+            self.softnodes = None;
             self.run_search = false;
         }
 
@@ -204,6 +206,13 @@ impl UCIHandler {
             }
             Some("depth") => {
                 self.handle_depth(inp);
+            }
+            Some("nodes") => {
+                self.softnodes = Some(inp.next().expect("no nodecount given").parse().expect("no nodetime given"));
+                self.run_search = true;
+                self.wtime = 999999999;
+                self.btime = 999999999;
+                self.handle_go::<_, false>(inp);
             }
             Some("wtime") => {
                 self.wtime = inp.next().expect("no wtime given").parse().expect("no wtime given");
@@ -223,6 +232,8 @@ impl UCIHandler {
 
         if self.run_search && ROOT {
             let mut searcher = Searcher::new(self.board.clone());
+
+            searcher.soft_nodes = self.softnodes;
 
             searcher.iterative_deepen::<false>(
                 if self.board.is_white_to_move() { self.wtime } else { self.btime } / 20,

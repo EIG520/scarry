@@ -8,6 +8,7 @@ pub struct Searcher {
     pub nodes: u128,
     pub search_best_move: Option<Move>,
     pub best_move: Option<Move>,
+    pub soft_nodes: Option<u128>,
     pub search_ms: u128,
     best_eval: i32,
     timer: Instant,
@@ -75,6 +76,7 @@ impl Searcher {
         Self {
             board,
             nodes: 0,
+            soft_nodes: None,
             search_best_move: None,
             best_eval: 0,
             best_move: None,
@@ -93,6 +95,11 @@ impl Searcher {
         let mut depth = 1;
 
         while self.timer.elapsed().as_millis() < self.search_ms && depth <= maxdepth {
+            if let Some(snodes) = self.soft_nodes
+                && self.nodes >= snodes {
+                break;
+            }
+
             self.search::<true>(depth, -99999, 99999, 0);
 
             if !HIDDEN {
