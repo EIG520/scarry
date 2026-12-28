@@ -132,9 +132,7 @@ impl UCIHandler {
                 'k' => {
                     mcastle_rights[3] = true;
                 }
-                '-' => {
-                    
-                }
+                '-' => {}
                 _ => {
                     println!("info unable to parse castle rights")
                 }
@@ -142,10 +140,11 @@ impl UCIHandler {
         }
 
         let mut mep_square = BitBoard(0);
-        if let Some(c) = ep_square.next() 
-            && let Some(d) = ep_square.next() 
-            && let Ok(k) = String::from(d).parse::<usize>() {
-            mep_square = BitBoard(1 << (8 * k + letter_to_col(c) as usize));
+        if let Some(c) = ep_square.next()
+            && let Some(d) = ep_square.next()
+            && let Ok(k) = String::from(d).parse::<usize>()
+        {
+            mep_square = BitBoard(1 << (8 * (k - 1) + letter_to_col(c) as usize));
         }
 
         self.board = Board::with_position(AnyPosition::new(
@@ -172,9 +171,59 @@ impl UCIHandler {
                     inp.next().expect("put number for perft :kappa:").parse().expect("invalid perft number"),
                 );
             }
+            Some("perftbench") => {
+                self.handle_perftbench();
+            }
             _ => {
                 todo!()
             }
         }
+    }
+
+    // test movegen on suite (from Ethereal)
+    pub fn handle_perftbench(&mut self) {
+        let suite = include_str!("perft_suite.epd");
+
+        let mut passed = 0;
+        let mut total = 0;
+
+        for (line, k) in suite.lines().enumerate() {
+            let mut it = k.split(';');
+            if let Some(fen) = it.next() {
+                print!("info {fen}");
+                self.handle_fen(&mut fen.split_whitespace());
+
+                while let Some(l) = it.next() {
+                    let mut ite = l.split_whitespace();
+                    let nc = ite.next();
+
+                    if let Some(c) = nc
+                        && let mut lc = c.chars()
+                        && lc.next() == Some('D')
+                    {
+                        if let Ok(p) = lc.as_str().parse() {
+                            let nodes = self.board.perft::<false>(p);
+
+                            if let Some(n) = ite.next() {
+                                if Ok(nodes) == n.parse() {
+                                    print!(" ;D{p} P");
+                                    passed += 1;
+                                } else {
+                                    print!(" ;D{p} FAILED {} {}", nodes, n);
+                                }
+                            } else {
+                                print!("; D{p} COULDN'T READ");
+                            }
+
+                            total += 1;
+                        }
+                    }
+                }
+                println!();
+            } else {
+                println!("info FEN not found on line {line}");
+            }
+        }
+        println!("info passed {passed} of {total}");
     }
 }
