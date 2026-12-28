@@ -51,7 +51,7 @@ impl UCIHandler {
             Some("bench") => self.handle_bench(),
             Some("uci") => {
                 println!(
-                    "id name Scarry\nid author Evan Guerra (ZTS439/EIG520)\n\noption name Hash type spin default 0 min 0 max 0\noption name Threads type spin default 1 min 1 max 1\nuciok"
+                    "id name Scarry\nid author Evan Guerra (ZTS439/EIG520)\n\noption name Hash type spin default 1 min 1 max 1\noption name Threads type spin default 1 min 1 max 1\nuciok"
                 )
             }
             _ => {
