@@ -47,7 +47,7 @@ impl UCIHandler {
             }
             Some("ucinewgame") => {}
             Some("quit") => { return true }
-            Some("uci") => { println!("id name Scarry\nid author Evan Guerra (ZTS439/EIG520)\n\noption name Hash type spin default 16 min 0 max 999999999\nuciok") }
+            Some("uci") => { println!("id name Scarry\nid author Evan Guerra (ZTS439/EIG520)\n\noption name Hash type spin default 0 min 0 max 0\noption name Threads type spin default 1 min 1 max 1\nuciok") }
             _ => {
                 println!("info command not recognized");
             }
