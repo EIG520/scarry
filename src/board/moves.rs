@@ -78,7 +78,15 @@ impl Move {
         let from = self.from_sq().trailing_zeros() as u16;
         let to = self.to_sq().trailing_zeros() as u16;
 
-        format!("{}{}{}{}", col_to_letter(from % 8), from / 8 + 1, col_to_letter(to % 8), to / 8 + 1)
+        let flag = String::from(match self.flag() {
+            PromoKnight | CapPromoKnight => "n",
+            PromoBishop | CapPromoBishop => "b",
+            PromoRook | CapPromoRook => "r",
+            PromoQueen | CapPromoQueen => "q",
+            _ => "",
+        });
+
+        format!("{}{}{}{}{}", col_to_letter(from % 8), from / 8 + 1, col_to_letter(to % 8), to / 8 + 1, flag)
     }
 
     pub fn from_chess<Col: PosColor>(pos: &Position<Col>, s: &str) -> Self {
