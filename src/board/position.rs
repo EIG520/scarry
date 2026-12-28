@@ -14,6 +14,7 @@ use bitintr::Blsi;
 use crate::board::{
     basic_movegen::{BRAYS, KINGMOVES, KMOVES, RRAYS, SLIDERS_SEMIALIGNED, pawn_attacks, reverse_as_u8},
     bitboard::BitBoard,
+    eval::Accumulator,
     moves::{Move, MoveFlag},
     position::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
 };
@@ -39,6 +40,7 @@ macro_rules! unpack_pos {
     }
 }
 
+#[derive(Clone)]
 pub struct Board {
     positions: Vec<AnyPosition>,
 }
@@ -72,6 +74,34 @@ impl Board {
 
     pub fn with_position(p: AnyPosition) -> Self {
         Self { positions: vec![p] }
+    }
+
+    // TODO: NNUE
+    pub fn regen_eval(&mut self) -> i32 {
+        let last = self.positions.last_mut();
+
+        unpack_maybe_pos!(last p {
+            p.populate_accumulators();
+            p.gen_eval();
+
+            p.eval
+        })
+    }
+
+    pub fn incheck(&mut self) -> bool {
+        let last = self.positions.last_mut();
+
+        unpack_maybe_pos!(last p {
+            p.incheck()
+        })
+    }
+
+    pub fn is_white_to_move(&self) -> bool {
+        match self.positions.last() {
+            Some(AnyPosition::White(_)) => { true }
+            Some(AnyPosition::Black(_)) => { false }
+            None => { false }
+        }
     }
 }
 
@@ -209,6 +239,10 @@ pub struct Position<Col: PosColor> {
     hmc: usize,
     checkmask: BitBoard,
 
+    white_accumulator: Accumulator,
+    black_accumulator: Accumulator,
+    eval: i32,
+
     // represents the fact that I am useless
     zst493: PhantomData<Col>,
 }
@@ -231,6 +265,9 @@ impl<Col: PosColor> Default for Position<Col> {
             en_passant: BitBoard(0),
             castle_rights: [true, true, true, true],
             checkmask: BitBoard(0xFFFFFFFFFFFFFFFF),
+            white_accumulator: Accumulator::default(),
+            black_accumulator: Accumulator::default(),
+            eval: 0,
             hmc: 0,
             zst493: PhantomData,
         };
@@ -352,6 +389,9 @@ impl<Col: PosColor> Position<Col> {
             castle_rights: self.castle_rights,
             hmc: self.hmc,
             checkmask: self.checkmask,
+            eval: self.eval,
+            white_accumulator: self.white_accumulator,
+            black_accumulator: self.black_accumulator,
             zst493: PhantomData,
         }
     }
@@ -831,10 +871,55 @@ impl<Col: PosColor> Position<Col> {
             castle_rights,
             checkmask: BitBoard(0xFFFFFFFFFFFFFFFF),
             hmc,
+            white_accumulator: Accumulator::default(),
+            black_accumulator: Accumulator::default(),
+            eval: 0,
             zst493: PhantomData,
         };
         s.populate_sight();
         s
+    }
+
+    pub fn piece_boards(&self) -> [BitBoard; 6] {
+        self.piece_boards
+    }
+
+    pub fn white_pieces(&self) -> BitBoard {
+        self.white_pieces
+    }
+
+    pub fn black_pieces(&self) -> BitBoard {
+        self.black_pieces
+    }
+
+    pub fn set_accumulators(&mut self, white_accum: Accumulator, black_accum: Accumulator) {
+        self.white_accumulator = white_accum;
+        self.black_accumulator = black_accum;
+    }
+
+    pub fn stm_accumulator(&self) -> Accumulator {
+        if Col::is_white() { self.white_accumulator } else { self.black_accumulator }
+    }
+
+    pub fn ntm_accumulator(&self) -> Accumulator {
+        if Col::is_white() { self.black_accumulator } else { self.white_accumulator }
+    }
+
+    pub fn white_accumulator_mut(&mut self) -> &mut Accumulator {
+        if Col::is_white() { &mut self.white_accumulator } else { &mut self.black_accumulator }
+    }
+
+    pub fn black_accumulator_mut(&mut self) -> &mut Accumulator {
+        if Col::is_white() { &mut self.black_accumulator } else { &mut self.white_accumulator }
+    }
+
+    pub fn set_eval(&mut self, eval: i32) {
+        self.eval = eval;
+    }
+
+    pub fn incheck(&mut self) -> bool {
+        self.refresh_checkmask();
+        self.checkmask() != BitBoard(u64::MAX)
     }
 }
 

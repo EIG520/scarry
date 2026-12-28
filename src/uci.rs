@@ -1,12 +1,21 @@
-use crate::board::{
-    bitboard::BitBoard,
-    moves::letter_to_col,
-    position::{AnyPosition, Board},
+use std::time::Instant;
+
+use crate::{
+    board::{
+        bitboard::BitBoard,
+        moves::letter_to_col,
+        position::{AnyPosition, Board},
+    },
+    engine::search::Searcher,
 };
 
 #[derive(Default)]
 pub struct UCIHandler {
     board: Board,
+
+    wtime: u128,
+    btime: u128,
+    run_search: bool,
 }
 
 impl UCIHandler {
@@ -18,11 +27,13 @@ impl UCIHandler {
             let _ = std::io::stdin().read_line(&mut inp);
             let mut sep_inp = inp.split_whitespace();
 
-            self.handle_once(&mut sep_inp);
+            if self.handle_once(&mut sep_inp) {
+                break;
+            }
         }
     }
 
-    pub fn handle_once<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {
+    pub fn handle_once<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) -> bool {
         match &inp.next() {
             Some("position") => {
                 self.handle_position(inp);
@@ -30,11 +41,19 @@ impl UCIHandler {
             Some("d") => {
                 println!("{}", self.board.occupancy());
             }
-            Some("go") => self.handle_go(inp),
+            Some("go") => self.handle_go::<_, true>(inp),
+            Some("isready") => {
+                println!("readyok");
+            }
+            Some("ucinewgame") => {}
+            Some("quit") => { return true }
+            Some("uci") => { println!("id name Scarry\nid author Evan Guerra (ZTS439/EIG520)\n\noption name Hash type spin default 16 min 0 max 999999999\nuciok") }
             _ => {
-                todo!()
+                println!("info command not recognized");
             }
         }
+
+        false
     }
 
     pub fn handle_position<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {
@@ -164,7 +183,11 @@ impl UCIHandler {
         }
     }
 
-    pub fn handle_go<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {
+    pub fn handle_go<'a, T: Iterator<Item = &'a str>, const ROOT: bool>(&mut self, inp: &mut T) {
+        if ROOT {
+            self.run_search = false;
+        }
+
         match inp.next() {
             Some("perft") => {
                 self.board.perft::<true>(
@@ -174,9 +197,52 @@ impl UCIHandler {
             Some("perftbench") => {
                 self.handle_perftbench();
             }
-            _ => {
-                todo!()
+            Some("depth") => {
+                self.handle_depth(inp);
             }
+            Some("wtime") => {
+                self.wtime = inp.next().expect("no wtime given").parse().expect("no wtime given");
+                self.run_search = true;
+                self.handle_go::<_, false>(inp);
+            }
+            Some("btime") => {
+                self.btime = inp.next().expect("no btime given").parse().expect("no btime given");
+                self.run_search = true;
+                self.handle_go::<_, false>(inp);
+            }
+            None => {}
+            _ => {
+                self.handle_go::<_, false>(inp);
+            }
+        }
+
+        if self.run_search && ROOT {
+            let mut searcher = Searcher::new(self.board.clone());
+
+            searcher.iterative_deepen(if self.board.is_white_to_move() { self.wtime } else { self.btime } / 20);
+        }
+    }
+
+    pub fn handle_depth<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {
+        let mut searcher = Searcher::new(self.board.clone());
+
+        if let Some(d_str) = inp.next()
+            && let Ok(d) = d_str.parse()
+        {
+            let timer = Instant::now();
+
+            let res = searcher.search::<true>(d, -99999, 99999, 0);
+
+            println!(
+                "info depth {d} nodes {} nps {} score cp {} time {} pv {}",
+                searcher.nodes,
+                (1000 * searcher.nodes).checked_div(timer.elapsed().as_millis()).unwrap_or_default(),
+                res,
+                timer.elapsed().as_millis(),
+                searcher.best_move.map_or("h9h9".to_string(), |mv| mv.to_string())
+            );
+        } else {
+            println!("info unable to parse depth");
         }
     }
 
@@ -193,30 +259,29 @@ impl UCIHandler {
                 print!("info {fen}");
                 self.handle_fen(&mut fen.split_whitespace());
 
-                while let Some(l) = it.next() {
+                for l in it {
                     let mut ite = l.split_whitespace();
                     let nc = ite.next();
 
                     if let Some(c) = nc
                         && let mut lc = c.chars()
                         && lc.next() == Some('D')
+                        && let Ok(p) = lc.as_str().parse()
                     {
-                        if let Ok(p) = lc.as_str().parse() {
-                            let nodes = self.board.perft::<false>(p);
+                        let nodes = self.board.perft::<false>(p);
 
-                            if let Some(n) = ite.next() {
-                                if Ok(nodes) == n.parse() {
-                                    print!(" ;D{p} P");
-                                    passed += 1;
-                                } else {
-                                    print!(" ;D{p} FAILED {} {}", nodes, n);
-                                }
+                        if let Some(n) = ite.next() {
+                            if Ok(nodes) == n.parse() {
+                                print!(" ;D{p} P");
+                                passed += 1;
                             } else {
-                                print!("; D{p} COULDN'T READ");
+                                print!(" ;D{p} FAILED {} {}", nodes, n);
                             }
-
-                            total += 1;
+                        } else {
+                            print!("; D{p} COULDN'T READ");
                         }
+
+                        total += 1;
                     }
                 }
                 println!();
