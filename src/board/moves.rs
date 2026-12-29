@@ -129,11 +129,11 @@ impl Move {
                 ('q', false) => PromoQueen,
                 ('r', false) => PromoRook,
                 ('b', false) => PromoBishop,
-                ('k', false) => PromoKnight,
+                ('n', false) => PromoKnight,
                 ('q', true) => CapPromoQueen,
                 ('r', true) => CapPromoRook,
                 ('b', true) => CapPromoBishop,
-                ('k', true) => CapPromoKnight,
+                ('n', true) => CapPromoKnight,
                 _ => flag,
             }
         }
