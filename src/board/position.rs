@@ -179,9 +179,15 @@ pub enum AnyPosition {
 
 impl AnyPosition {
     pub fn swap_color(&mut self) {
-        *self = match self {
-            AnyPosition::White(p) => AnyPosition::Black(p.with_opp_color()),
-            AnyPosition::Black(p) => AnyPosition::White(p.with_opp_color()),
+        unsafe {
+            *self = match self {
+                AnyPosition::White(p) => {
+                    AnyPosition::Black(std::mem::transmute::<Position<White>, Position<Black>>(*p))
+                }
+                AnyPosition::Black(p) => {
+                    AnyPosition::White(std::mem::transmute::<Position<Black>, Position<White>>(*p))
+                }
+            }
         }
     }
 

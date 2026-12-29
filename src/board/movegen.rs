@@ -83,8 +83,8 @@ impl<Col: PosColor> Position<Col> {
             let tent_bb = self.pieces() ^ BitBoard(bbsq);
             let attacked_sq = (if Col::is_white() { self.ep_square() >> 8 } else { self.ep_square() << 8 }).0.trailing_zeros() as usize;
 
-            if !(get_ray_extent_blockers::<true>(BitBoard(RRAYS[1][attacked_sq]), tent_bb).0 & self.get_bitboard_col::<Col::NextColor>(Rook).0 != 0 && get_ray_extent_blockers::<false>(BitBoard(RRAYS[3][attacked_sq]), tent_bb).0 & self.get_bitboard_col::<Col>(King).0 != 0)
-            && !(get_ray_extent_blockers::<false>(BitBoard(RRAYS[3][attacked_sq]), tent_bb).0 & self.get_bitboard_col::<Col::NextColor>(Rook).0 != 0 && get_ray_extent_blockers::<true>(BitBoard(RRAYS[1][attacked_sq]), tent_bb).0 & self.get_bitboard_col::<Col>(King).0 != 0) {
+            if !(get_ray_extent_blockers::<true>(BitBoard(RRAYS[1][attacked_sq]), tent_bb).0 & (self.get_bitboard_col::<Col::NextColor>(Rook) | self.get_bitboard_col::<Col::NextColor>(Queen)).0 != 0 && get_ray_extent_blockers::<false>(BitBoard(RRAYS[3][attacked_sq]), tent_bb).0 & self.get_bitboard_col::<Col>(King).0 != 0)
+            && !(get_ray_extent_blockers::<false>(BitBoard(RRAYS[3][attacked_sq]), tent_bb).0 & (self.get_bitboard_col::<Col::NextColor>(Rook) | self.get_bitboard_col::<Col::NextColor>(Queen)).0 != 0 && get_ray_extent_blockers::<true>(BitBoard(RRAYS[1][attacked_sq]), tent_bb).0 & self.get_bitboard_col::<Col>(King).0 != 0) {
                 movelist.push(Move::new(sq as u16, self.ep_square().0.trailing_zeros() as u16, MoveFlag::EnPassant));
             }
         });
