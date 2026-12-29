@@ -103,6 +103,19 @@ impl Board {
             None => false,
         }
     }
+
+    pub fn upcoming_repetition(&self) -> bool {
+        let k = self.positions.len() - 1;
+        let curpos = self.positions[k];
+
+        for j in (k.saturating_sub(curpos.hmc())..k.saturating_sub(1)).rev().step_by(2) {
+            if curpos.soft_eq(&self.positions[j]) {
+                return true;
+            }
+        }
+
+        false
+    }
 }
 
 impl Default for Board {
@@ -208,6 +221,20 @@ impl AnyPosition {
     pub fn occupancy(&self) -> BitBoard {
         unpack_pos!(self p {
             p.pieces()
+        })
+    }
+
+    pub fn hmc(&self) -> usize {
+        unpack_pos!(self p {
+            p.hmc
+        })
+    }
+
+    pub fn soft_eq(&self, other: &AnyPosition) -> bool {
+        unpack_pos!(self p {
+            unpack_pos!(other q {
+                p.soft_eq(q)
+            })
         })
     }
 
@@ -964,6 +991,10 @@ impl<Col: PosColor> Position<Col> {
     pub fn incheck(&mut self) -> bool {
         self.refresh_checkmask();
         self.checkmask() != BitBoard(u64::MAX)
+    }
+
+    pub fn soft_eq<C: PosColor>(&self, p: &Position<C>) -> bool {
+        self.piece_boards() == p.piece_boards() && self.white_pieces == p.white_pieces
     }
 }
 
