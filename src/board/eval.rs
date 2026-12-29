@@ -5,35 +5,15 @@ use crate::{
     board::position::{PosColor, Position},
 };
 
-impl<Col: PosColor> Position<Col> {
-    // pub fn update_accumulators_move<C: PosColor>(&mut self, piece_type: PieceType, from: u64, to: u64) {
-    //     let white_acc = self.white_accumulator_mut();
-    //     let black_acc = self.black_accumulator_mut();
-
-    //     let piece_offset_w = if C::is_white() { 0 } else { 384 } + 64 * piece_type as usize;
-    //     let piece_offset_b = if C::is_white() { 384 } else { 0 } + 64 * piece_type as usize;
-
-    //     let weightf_w = NNUE.feature_weights[piece_offset_w + from.trailing_zeros() as usize ^ 7];
-    //     let weightt_w = NNUE.feature_weights[piece_offset_w + to.trailing_zeros() as usize ^ 7];
-    //     let weightf_b = NNUE.feature_weights[piece_offset_b + from.trailing_zeros() as usize ^ 63];
-    //     let weightt_b = NNUE.feature_weights[piece_offset_b + to.trailing_zeros() as usize ^ 63];
-
-    //     for i in 0..HL1_SIZE {
-
-    //     }
-
-    // }
-}
-
-const HL1_SIZE: usize = 8;
+pub const HL1_SIZE: usize = 8;
 const SCALE: i32 = 400;
 const QA: i16 = 255;
 const QB: i16 = 64;
-const NNUE: Network = unsafe { std::mem::transmute(*include_bytes!(r"../../nets/gaze_8hl.bin")) };
+pub const NNUE: Network = unsafe { std::mem::transmute(*include_bytes!(r"../../nets/gaze_8hl.bin")) };
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(C)]
-pub struct Accumulator([i16; HL1_SIZE]);
+pub struct Accumulator(pub [i16; HL1_SIZE]);
 
 impl Default for Accumulator {
     fn default() -> Self {
@@ -43,10 +23,10 @@ impl Default for Accumulator {
 
 #[repr(C, align(64))]
 pub struct Network {
-    feature_weights: [Accumulator; 768],
-    feature_bias: Accumulator,
-    output_weights: [i16; 2 * HL1_SIZE],
-    output_bias: i16,
+    pub feature_weights: [Accumulator; 768],
+    pub feature_bias: Accumulator,
+    pub output_weights: [i16; 2 * HL1_SIZE],
+    pub output_bias: i16,
 }
 
 fn screlu(x: i16) -> i32 {
@@ -100,8 +80,8 @@ impl<Col: PosColor> Position<Col> {
     }
 
     pub fn gen_eval(&mut self) {
-        let stm_acc = self.stm_accumulator().0;
-        let ntm_acc = self.ntm_accumulator().0;
+        let stm_acc = &self.accumulator::<Col>().0;
+        let ntm_acc = &self.accumulator::<Col::NextColor>().0;
 
         let mut eval = 0;
 

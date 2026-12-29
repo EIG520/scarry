@@ -14,7 +14,7 @@ use bitintr::Blsi;
 use crate::board::{
     basic_movegen::{BRAYS, KINGMOVES, KMOVES, RRAYS, SLIDERS_SEMIALIGNED, pawn_attacks, reverse_as_u8},
     bitboard::BitBoard,
-    eval::Accumulator,
+    eval::{Accumulator, HL1_SIZE, NNUE},
     moves::{Move, MoveFlag},
     position::PieceType::{Bishop, King, Knight, Pawn, Queen, Rook},
 };
@@ -76,12 +76,10 @@ impl Board {
         Self { positions: vec![p] }
     }
 
-    // TODO: NNUE
     pub fn regen_eval(&mut self) -> i32 {
         let last = self.positions.last_mut();
 
         unpack_maybe_pos!(last p {
-            p.populate_accumulators();
             p.gen_eval();
 
             p.eval
@@ -343,6 +341,7 @@ impl<Col: PosColor> Default for Position<Col> {
             zst493: PhantomData,
         };
         k.populate_sight();
+        k.populate_accumulators();
         k
     }
 }
@@ -372,6 +371,8 @@ impl<Col: PosColor> Position<Col> {
             if self.kingside_rook_start::<Col>().0 & mv.to_sq() > 0 {
                 self.clear_kingside_castle_rights::<Col>();
             }
+
+            self.update_accumulators_piece_removed::<Col>(cpt, mv.to_sq().trailing_zeros() as usize);
         }
 
         *self.get_bitboard_mut(pt) ^= BitBoard(mv.to_sq() | mv.from_sq());
@@ -423,6 +424,9 @@ impl<Col: PosColor> Position<Col> {
 
         self.update_seen_sight::<Col>(mv.from_sq(), mv.to_sq());
 
+        self.update_accumulators_piece_added::<Col::NextColor>(pt, mv.to_sq().trailing_zeros() as usize);
+        self.update_accumulators_piece_removed::<Col::NextColor>(pt, mv.from_sq().trailing_zeros() as usize);
+
         match mv.flag() {
             MoveFlag::PawnDoublePush => self.en_passant = self.pawn_push::<Col::NextColor>(BitBoard(mv.from_sq())),
             MoveFlag::EnPassant => {
@@ -430,19 +434,41 @@ impl<Col: PosColor> Position<Col> {
                 *self.get_bitboard_mut(Pawn) ^= asq;
                 *self.pieces_col_mut::<Col>() ^= asq;
                 self.populate_sight();
+                self.update_accumulators_piece_removed::<Col>(Pawn, asq.0.trailing_zeros() as usize);
             }
             p if p.is_promo() => {
                 *self.get_bitboard_mut(mv.promo_type()) |= BitBoard(mv.to_sq());
                 *self.get_bitboard_mut(Pawn) ^= BitBoard(mv.to_sq());
                 self.populate_sight();
+                self.update_accumulators_piece_removed::<Col::NextColor>(pt, mv.to_sq().trailing_zeros() as usize);
+                self.update_accumulators_piece_added::<Col::NextColor>(
+                    mv.promo_type(),
+                    mv.to_sq().trailing_zeros() as usize,
+                );
             }
             MoveFlag::Castle => {
                 if mv.to_sq() & 0x0F0F0F0F0F0F0F0F != 0 {
                     *self.get_bitboard_mut(Rook) ^= BitBoard((mv.to_sq() >> 1) | (mv.to_sq() << 1));
                     *self.pieces_col_mut::<Col::NextColor>() ^= BitBoard((mv.to_sq() >> 1) | (mv.to_sq() << 1));
+                    self.update_accumulators_piece_removed::<Col::NextColor>(
+                        Rook,
+                        (mv.to_sq() >> 1).trailing_zeros() as usize,
+                    );
+                    self.update_accumulators_piece_added::<Col::NextColor>(
+                        Rook,
+                        (mv.to_sq() << 1).trailing_zeros() as usize,
+                    );
                 } else {
                     *self.get_bitboard_mut(Rook) ^= BitBoard((mv.to_sq() << 2) | (mv.to_sq() >> 1));
                     *self.pieces_col_mut::<Col::NextColor>() ^= BitBoard((mv.to_sq() << 2) | (mv.to_sq() >> 1));
+                    self.update_accumulators_piece_removed::<Col::NextColor>(
+                        Rook,
+                        (mv.to_sq() << 2).trailing_zeros() as usize,
+                    );
+                    self.update_accumulators_piece_added::<Col::NextColor>(
+                        Rook,
+                        (mv.to_sq() >> 1).trailing_zeros() as usize,
+                    );
                 }
                 self.populate_sight();
             }
@@ -948,6 +974,7 @@ impl<Col: PosColor> Position<Col> {
             zst493: PhantomData,
         };
         s.populate_sight();
+        s.populate_accumulators();
         s
     }
 
@@ -968,20 +995,8 @@ impl<Col: PosColor> Position<Col> {
         self.black_accumulator = black_accum;
     }
 
-    pub fn stm_accumulator(&self) -> Accumulator {
-        if Col::is_white() { self.white_accumulator } else { self.black_accumulator }
-    }
-
-    pub fn ntm_accumulator(&self) -> Accumulator {
-        if Col::is_white() { self.black_accumulator } else { self.white_accumulator }
-    }
-
-    pub fn white_accumulator_mut(&mut self) -> &mut Accumulator {
-        if Col::is_white() { &mut self.white_accumulator } else { &mut self.black_accumulator }
-    }
-
-    pub fn black_accumulator_mut(&mut self) -> &mut Accumulator {
-        if Col::is_white() { &mut self.black_accumulator } else { &mut self.white_accumulator }
+    pub fn accumulator<C: PosColor>(&self) -> &Accumulator {
+        if C::is_white() { &self.white_accumulator } else { &self.black_accumulator }
     }
 
     pub fn set_eval(&mut self, eval: i32) {
@@ -995,6 +1010,32 @@ impl<Col: PosColor> Position<Col> {
 
     pub fn soft_eq<C: PosColor>(&self, p: &Position<C>) -> bool {
         self.piece_boards() == p.piece_boards() && self.white_pieces == p.white_pieces
+    }
+
+    pub fn update_accumulators_piece_added<C: PosColor>(&mut self, piece_type: PieceType, square: usize) {
+        let idx_w = (if C::is_white() { 0 } else { 384 } + 64 * piece_type as usize + square) ^ 7;
+        let idx_b = (if C::is_white() { 384 } else { 0 } + 64 * piece_type as usize + square) ^ 63;
+
+        let weights_w = NNUE.feature_weights[idx_w].0;
+        let weights_b = NNUE.feature_weights[idx_b].0;
+
+        for i in 0..HL1_SIZE {
+            self.white_accumulator.0[i] += weights_w[i];
+            self.black_accumulator.0[i] += weights_b[i];
+        }
+    }
+
+    pub fn update_accumulators_piece_removed<C: PosColor>(&mut self, piece_type: PieceType, square: usize) {
+        let idx_w = (if C::is_white() { 0 } else { 384 } + 64 * piece_type as usize + square) ^ 7;
+        let idx_b = (if C::is_white() { 384 } else { 0 } + 64 * piece_type as usize + square) ^ 63;
+
+        let weights_w = NNUE.feature_weights[idx_w].0;
+        let weights_b = NNUE.feature_weights[idx_b].0;
+
+        for i in 0..HL1_SIZE {
+            self.white_accumulator.0[i] -= weights_w[i];
+            self.black_accumulator.0[i] -= weights_b[i];
+        }
     }
 }
 
