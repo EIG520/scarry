@@ -18,6 +18,10 @@ impl Searcher {
     pub fn search<const ROOT: bool>(&mut self, depth: usize, mut alpha: i32, beta: i32, ply: usize) -> i32 {
         self.nodes += 1;
 
+        if self.board.upcoming_repetition() && !ROOT {
+            return 0;
+        }
+
         if depth == 0 {
             return self.board.regen_eval();
         }

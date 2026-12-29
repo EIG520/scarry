@@ -41,6 +41,8 @@ impl UCIHandler {
             }
             Some("d") => {
                 println!("{}", self.board);
+                println!("upcoming_repetition: {}", self.board.upcoming_repetition());
+                println!("eval: {}", self.board.regen_eval());
             }
             Some("go") => self.handle_go::<_, true>(inp),
             Some("isready") => {
