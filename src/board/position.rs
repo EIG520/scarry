@@ -94,6 +94,10 @@ impl Board {
         })
     }
 
+    pub fn cur_position(&mut self) -> &AnyPosition {
+        self.positions.last().unwrap()
+    }
+
     pub fn is_white_to_move(&self) -> bool {
         match self.positions.last() {
             Some(AnyPosition::White(_)) => true,
@@ -236,6 +240,12 @@ impl AnyPosition {
         })
     }
 
+    pub fn zobrist(&self) -> BitBoard {
+        unpack_pos!(self p {
+            p.zobrist()
+        })
+    }
+
     pub fn new(
         is_white: bool,
         white_pieces: BitBoard,
@@ -245,20 +255,25 @@ impl AnyPosition {
         castle_rights: [bool; 4],
         hmc: usize,
     ) -> Self {
-        let mut pos = AnyPosition::Black(Position::<Black>::new(
-            white_pieces,
-            black_pieces,
-            pieces_boards,
-            en_passant,
-            castle_rights,
-            hmc,
-        ));
-
         if is_white {
-            pos.swap_color();
+            AnyPosition::White(Position::<White>::new(
+                white_pieces,
+                black_pieces,
+                pieces_boards,
+                en_passant,
+                castle_rights,
+                hmc,
+            ))
+        } else {
+            AnyPosition::Black(Position::<Black>::new(
+                white_pieces,
+                black_pieces,
+                pieces_boards,
+                en_passant,
+                castle_rights,
+                hmc,
+            ))
         }
-
-        pos
     }
 }
 
@@ -312,6 +327,8 @@ pub struct Position<Col: PosColor> {
     black_accumulator: Accumulator,
     eval: i32,
 
+    zobrist_hash: BitBoard,
+
     // represents the fact that I am useless
     zst493: PhantomData<Col>,
 }
@@ -338,10 +355,12 @@ impl<Col: PosColor> Default for Position<Col> {
             black_accumulator: Accumulator::default(),
             eval: 0,
             hmc: 0,
+            zobrist_hash: BitBoard(0),
             zst493: PhantomData,
         };
         k.populate_sight();
         k.populate_accumulators();
+        k.generate_zobrist::<false>();
         k
     }
 }
@@ -351,6 +370,8 @@ impl<Col: PosColor> Position<Col> {
     pub fn make_move(&mut self, mv: Move) {
         // println!("{}", self.white_pieces);
         // println!("{}", self.black_pieces);
+        self.update_zobrist_en_passant();
+        self.update_zobrist_castle_rights();
         self.en_passant = BitBoard(0);
         self.hmc += 1;
         self.checkmask = BitBoard(0xFFFFFFFFFFFFFFFF);
@@ -474,6 +495,12 @@ impl<Col: PosColor> Position<Col> {
             }
             _ => {}
         }
+
+        self.update_zobrist_castle_rights();
+        self.update_zobrist_en_passant();
+        self.update_zobrist_color();
+
+        // self.generate_zobrist::<true>();
     }
 
     pub fn with_opp_color(&self) -> Position<Col::NextColor> {
@@ -489,6 +516,7 @@ impl<Col: PosColor> Position<Col> {
             eval: self.eval,
             white_accumulator: self.white_accumulator,
             black_accumulator: self.black_accumulator,
+            zobrist_hash: self.zobrist_hash,
             zst493: PhantomData,
         }
     }
@@ -971,10 +999,12 @@ impl<Col: PosColor> Position<Col> {
             white_accumulator: Accumulator::default(),
             black_accumulator: Accumulator::default(),
             eval: 0,
+            zobrist_hash: BitBoard(0),
             zst493: PhantomData,
         };
         s.populate_sight();
         s.populate_accumulators();
+        s.generate_zobrist::<false>();
         s
     }
 
@@ -1023,6 +1053,8 @@ impl<Col: PosColor> Position<Col> {
             self.white_accumulator.0[i] += weights_w[i];
             self.black_accumulator.0[i] += weights_b[i];
         }
+
+        self.update_zobrist_piece_changed::<C>(piece_type, square);
     }
 
     pub fn update_accumulators_piece_removed<C: PosColor>(&mut self, piece_type: PieceType, square: usize) {
@@ -1036,6 +1068,20 @@ impl<Col: PosColor> Position<Col> {
             self.white_accumulator.0[i] -= weights_w[i];
             self.black_accumulator.0[i] -= weights_b[i];
         }
+
+        self.update_zobrist_piece_changed::<C>(piece_type, square);
+    }
+
+    pub fn set_zobrist(&mut self, hash: BitBoard) {
+        self.zobrist_hash = hash;
+    }
+
+    pub fn zobrist(&self) -> BitBoard {
+        self.zobrist_hash
+    }
+
+    pub fn zobrist_mut(&mut self) -> &mut BitBoard {
+        &mut self.zobrist_hash
     }
 }
 

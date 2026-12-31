@@ -6,12 +6,13 @@ use crate::{
         moves::letter_to_col,
         position::{AnyPosition, Board},
     },
-    engine::search::Searcher,
+    engine::{search::Searcher, ttable::TTable},
 };
 
 #[derive(Default)]
 pub struct UCIHandler {
     board: Board,
+    tt: TTable,
 
     wtime: u128,
     btime: u128,
@@ -233,7 +234,7 @@ impl UCIHandler {
         }
 
         if self.run_search && ROOT {
-            let mut searcher = Searcher::new(self.board.clone());
+            let mut searcher = Searcher::new(self.board.clone(), &self.tt);
 
             searcher.soft_nodes = self.softnodes;
 
@@ -245,7 +246,7 @@ impl UCIHandler {
     }
 
     pub fn handle_depth<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {
-        let mut searcher = Searcher::new(self.board.clone());
+        let mut searcher = Searcher::new(self.board.clone(), &self.tt);
         searcher.search_ms = 99999999;
 
         if let Some(d_str) = inp.next()
@@ -281,7 +282,7 @@ impl UCIHandler {
 
             self.handle_fen(&mut fen.split_whitespace());
 
-            let mut searcher = Searcher::new(self.board.clone());
+            let mut searcher = Searcher::new(self.board.clone(), &self.tt);
 
             searcher.iterative_deepen::<true>(99999, depth);
 
