@@ -32,9 +32,8 @@ impl<'a> Searcher<'a> {
 
         let mut best_eval = -30000;
         let mut best_move = None;
-        let mut movelist = Vec::with_capacity(30);
-        self.board.gen_moves(&mut movelist);
-        let mut movepick = MovePicker::new(movelist);
+        let mut movepick = MovePicker::new();
+        movepick.generate_moves(&mut self.board);
 
         if let Some(entry) = self.tt.probe(self.board.cur_position()) {
             movepick.score_and_move_tt_move(entry.best_move());

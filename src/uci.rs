@@ -20,7 +20,7 @@ pub struct UCIHandler {
     run_search: bool,
 
     option_name: String,
-    option_value: String
+    option_value: String,
 }
 
 impl UCIHandler {
@@ -95,21 +95,31 @@ impl UCIHandler {
         self.handle_setoption_param(inp);
 
         match self.option_name.to_lowercase().as_str() {
-            "hash" => { 
+            "hash" => {
                 self.tt.resize(self.option_value.parse::<usize>().expect("failed to read MB value") * 1000000);
             }
             "threads" => {
                 println!("info multithreading not yet supported");
             }
-            _ => { println!("info option name not recognized") }
+            _ => {
+                println!("info option name not recognized")
+            }
         }
     }
 
     pub fn handle_setoption_param<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {
         match inp.next() {
-            Some("name") => { self.option_name = inp.next().expect("failed to read setoption name").to_string(); self.handle_setoption_param(inp); }
-            Some("value") => { self.option_value = inp.next().expect("failed to read setoption value").to_string(); self.handle_setoption_param(inp); } 
-            Some(s) => { println!("Unknown term {s}") }
+            Some("name") => {
+                self.option_name = inp.next().expect("failed to read setoption name").to_string();
+                self.handle_setoption_param(inp);
+            }
+            Some("value") => {
+                self.option_value = inp.next().expect("failed to read setoption value").to_string();
+                self.handle_setoption_param(inp);
+            }
+            Some(s) => {
+                println!("Unknown term {s}")
+            }
             None => {}
         }
     }
