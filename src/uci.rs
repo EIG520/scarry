@@ -6,17 +6,21 @@ use crate::{
         moves::letter_to_col,
         position::{AnyPosition, Board},
     },
-    engine::search::Searcher,
+    engine::{search::Searcher, ttable::TTable},
 };
 
 #[derive(Default)]
 pub struct UCIHandler {
     board: Board,
+    tt: TTable,
 
     wtime: u128,
     btime: u128,
     softnodes: Option<u128>,
     run_search: bool,
+
+    option_name: String,
+    option_value: String,
 }
 
 impl UCIHandler {
@@ -53,9 +57,10 @@ impl UCIHandler {
             Some("bench") => self.handle_bench(),
             Some("uci") => {
                 println!(
-                    "id name Scarry\nid author Evan Guerra (ZTS439/EIG520)\n\noption name Hash type spin default 1 min 1 max 1\noption name Threads type spin default 1 min 1 max 1\nuciok"
+                    "id name Scarry\nid author Evan Guerra (ZTS439/EIG520)\n\noption name Hash type spin default 1 min 1 max 9999999\noption name Threads type spin default 1 min 1 max 1\nuciok"
                 )
             }
+            Some("setoption") => self.handle_setoption(inp),
             _ => {
                 println!("info command not recognized");
             }
@@ -83,6 +88,39 @@ impl UCIHandler {
             _ => {
                 todo!()
             }
+        }
+    }
+
+    pub fn handle_setoption<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {
+        self.handle_setoption_param(inp);
+
+        match self.option_name.to_lowercase().as_str() {
+            "hash" => {
+                self.tt.resize(self.option_value.parse::<usize>().expect("failed to read MB value") * 1000000);
+            }
+            "threads" => {
+                println!("info multithreading not yet supported");
+            }
+            _ => {
+                println!("info option name not recognized")
+            }
+        }
+    }
+
+    pub fn handle_setoption_param<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {
+        match inp.next() {
+            Some("name") => {
+                self.option_name = inp.next().expect("failed to read setoption name").to_string();
+                self.handle_setoption_param(inp);
+            }
+            Some("value") => {
+                self.option_value = inp.next().expect("failed to read setoption value").to_string();
+                self.handle_setoption_param(inp);
+            }
+            Some(s) => {
+                println!("Unknown term {s}")
+            }
+            None => {}
         }
     }
 
@@ -233,7 +271,7 @@ impl UCIHandler {
         }
 
         if self.run_search && ROOT {
-            let mut searcher = Searcher::new(self.board.clone());
+            let mut searcher = Searcher::new(self.board.clone(), &self.tt);
 
             searcher.soft_nodes = self.softnodes;
 
@@ -245,7 +283,7 @@ impl UCIHandler {
     }
 
     pub fn handle_depth<'a, T: Iterator<Item = &'a str>>(&mut self, inp: &mut T) {
-        let mut searcher = Searcher::new(self.board.clone());
+        let mut searcher = Searcher::new(self.board.clone(), &self.tt);
         searcher.search_ms = 99999999;
 
         if let Some(d_str) = inp.next()
@@ -281,7 +319,7 @@ impl UCIHandler {
 
             self.handle_fen(&mut fen.split_whitespace());
 
-            let mut searcher = Searcher::new(self.board.clone());
+            let mut searcher = Searcher::new(self.board.clone(), &self.tt);
 
             searcher.iterative_deepen::<true>(99999, depth);
 

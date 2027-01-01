@@ -13,7 +13,7 @@ use crate::board::{
 
 // Layout: 0000 000000 000000
 //         flag to     from
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Move {
     data: u16,
 }
@@ -71,6 +71,14 @@ impl Move {
     #[inline(always)]
     pub fn promo_type(&self) -> PieceType {
         unsafe { core::mem::transmute((self.data >> 14) as u8 + 1) }
+    }
+
+    pub fn from_raw(data: u16) -> Move {
+        Move { data }
+    }
+
+    pub fn raw(&self) -> u16 {
+        self.data
     }
 
     // TODO include flags

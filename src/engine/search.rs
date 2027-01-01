@@ -1,9 +1,13 @@
 use std::time::Instant;
 
-use crate::board::{moves::Move, position::Board};
+use crate::{
+    board::{movepick::MovePicker, moves::Move, position::Board},
+    engine::ttable::TTable,
+};
 
-pub struct Searcher {
+pub struct Searcher<'a> {
     board: Board,
+    tt: &'a TTable,
 
     pub nodes: u128,
     pub search_best_move: Option<Move>,
@@ -14,7 +18,7 @@ pub struct Searcher {
     timer: Instant,
 }
 
-impl Searcher {
+impl<'a> Searcher<'a> {
     pub fn search<const ROOT: bool>(&mut self, depth: usize, mut alpha: i32, beta: i32, ply: usize) -> i32 {
         self.nodes += 1;
 
@@ -27,14 +31,19 @@ impl Searcher {
         }
 
         let mut best_eval = -30000;
-        let mut movelist = Vec::with_capacity(30);
-        self.board.gen_moves(&mut movelist);
+        let mut best_move = None;
+        let mut movepick = MovePicker::new();
+        movepick.generate_moves(&mut self.board);
+
+        if let Some(entry) = self.tt.probe(self.board.cur_position()) {
+            movepick.score_and_move_tt_move(entry.best_move());
+        }
 
         let incheck = self.board.incheck();
 
-        for &mv in &movelist {
+        for mv in &mut movepick {
             if self.nodes % 2048 == 0 && self.timer.elapsed().as_millis() > self.search_ms {
-                return -999999;
+                return -30000;
             }
 
             self.board.make_move(mv);
@@ -43,6 +52,7 @@ impl Searcher {
 
             if eval > best_eval {
                 best_eval = eval;
+                best_move = Some(mv);
 
                 if ROOT {
                     self.search_best_move = Some(mv);
@@ -51,9 +61,9 @@ impl Searcher {
                 if eval > alpha {
                     alpha = eval;
 
-                    if alpha > beta {
+                    if alpha >= beta {
                         self.board.undo();
-                        return alpha;
+                        break;
                     }
                 }
             }
@@ -61,11 +71,15 @@ impl Searcher {
             self.board.undo();
         }
 
-        if movelist.is_empty() {
+        if movepick.is_empty() {
             if incheck {
                 return ply as i32 - 30000;
             }
             return 0;
+        }
+
+        if let Some(mv) = best_move {
+            self.tt.store(self.board.cur_position(), mv);
         }
 
         if ROOT && self.timer.elapsed().as_millis() <= self.search_ms {
@@ -76,9 +90,10 @@ impl Searcher {
         best_eval
     }
 
-    pub fn new(board: Board) -> Self {
+    pub fn new(board: Board, tt: &'a TTable) -> Self {
         Self {
             board,
+            tt,
             nodes: 0,
             soft_nodes: None,
             search_best_move: None,
@@ -90,7 +105,7 @@ impl Searcher {
     }
 }
 
-impl Searcher {
+impl<'a> Searcher<'a> {
     pub fn iterative_deepen<const HIDDEN: bool>(&mut self, ms: u128, maxdepth: usize) {
         self.search_ms = ms;
         self.nodes = 0;
