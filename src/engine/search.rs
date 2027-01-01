@@ -61,9 +61,9 @@ impl<'a> Searcher<'a> {
                 if eval > alpha {
                     alpha = eval;
 
-                    if alpha > beta {
+                    if alpha >= beta {
                         self.board.undo();
-                        return alpha;
+                        break;
                     }
                 }
             }
