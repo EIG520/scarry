@@ -78,7 +78,9 @@ impl<'a> Searcher<'a> {
             return 0;
         }
 
-        self.tt.store(self.board.cur_position(), best_move.unwrap());
+        if let Some(mv) = best_move {
+            self.tt.store(self.board.cur_position(), mv);
+        }
 
         if ROOT && self.timer.elapsed().as_millis() <= self.search_ms {
             self.best_move = self.search_best_move;
