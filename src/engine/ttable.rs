@@ -29,6 +29,14 @@ impl TTable {
 
         Self { entries: (0..entries).map(|_| AtomicU64::new(0)).collect() }
     }
+
+    pub fn resize(&mut self, size_bytes: usize) {
+        let entries = size_bytes / 8;
+
+        self.entries = (0..entries).map(|_| AtomicU64::new(0)).collect();
+
+        println!("info created new tt with {size_bytes} bytes");
+    }
 }
 
 impl Default for TTable {
