@@ -136,7 +136,7 @@ impl<'a> Searcher<'a> {
             }
 
             depth += 1;
-            node_budget *= 5;
+            node_budget *= 20;
         }
 
         if !HIDDEN {
