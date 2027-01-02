@@ -19,14 +19,14 @@ pub struct Searcher<'a> {
 }
 
 impl<'a> Searcher<'a> {
-    pub fn search<const ROOT: bool>(&mut self, depth: usize, mut alpha: i32, beta: i32, ply: usize) -> i32 {
+    pub fn search<const ROOT: bool>(&mut self, nodes: usize, mut alpha: i32, beta: i32, ply: usize) -> i32 {
         self.nodes += 1;
 
         if self.board.upcoming_repetition() && !ROOT {
             return 0;
         }
 
-        if depth == 0 {
+        if nodes <= 1 {
             return self.board.regen_eval();
         }
 
@@ -34,6 +34,7 @@ impl<'a> Searcher<'a> {
         let mut best_move = None;
         let mut movepick = MovePicker::new();
         movepick.generate_moves(&mut self.board);
+        let len = movepick.len();
 
         if let Some(entry) = self.tt.probe(self.board.cur_position()) {
             movepick.score_and_move_tt_move(entry.best_move());
@@ -48,7 +49,7 @@ impl<'a> Searcher<'a> {
 
             self.board.make_move(mv);
 
-            let eval = -self.search::<false>(depth - 1, -beta, -alpha, ply + 1);
+            let eval = -self.search::<false>(nodes / len, -beta, -alpha, ply + 1);
 
             if eval > best_eval {
                 best_eval = eval;
@@ -112,6 +113,7 @@ impl<'a> Searcher<'a> {
         self.timer = Instant::now();
 
         let mut depth = 1;
+        let mut node_budget = 20;
 
         while self.timer.elapsed().as_millis() < self.search_ms && depth <= maxdepth {
             if let Some(snodes) = self.soft_nodes
@@ -120,12 +122,11 @@ impl<'a> Searcher<'a> {
                 break;
             }
 
-            self.search::<true>(depth, -99999, 99999, 0);
+            self.search::<true>(node_budget, -99999, 99999, 0);
 
             if !HIDDEN {
                 println!(
-                    "info depth {} nodes {} nps {} score cp {} time {} pv {}",
-                    depth,
+                    "info budget {node_budget} nodes {} nps {} score cp {} time {} pv {}",
                     self.nodes,
                     (1000 * self.nodes).checked_div(self.timer.elapsed().as_millis()).unwrap_or_default(),
                     self.best_eval,
@@ -135,6 +136,7 @@ impl<'a> Searcher<'a> {
             }
 
             depth += 1;
+            node_budget *= 5;
         }
 
         if !HIDDEN {

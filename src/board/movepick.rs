@@ -39,4 +39,8 @@ impl MovePicker {
     pub fn is_empty(&self) -> bool {
         self.movelist.is_empty()
     }
+
+    pub fn len(&self) -> usize {
+        self.movelist.len()
+    }
 }
